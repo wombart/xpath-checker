@@ -18,6 +18,8 @@ page on GitHub Pages.
 - Writes an **RSS feed per site** plus a landing page, ready to be served by GitHub Pages.
 - Keeps working when one site breaks: failures are isolated, reported, and never look like
   "everything was removed".
+- Refuses implausible snapshots: a selector that suddenly matches far fewer (or far more) items is
+  reported as a failure instead of silently rewriting the baseline and flooding the feed.
 
 ## What it does not do
 
@@ -261,6 +263,20 @@ The workflow commits `state/` and `docs/` back to `main` only when their content
 A failing site commits its `status: error` once (not on every retry), so you get exactly one
 notification when something breaks and one when it recovers.
 
+## Tests and CI
+
+[`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs on every push and on every pull
+request: `ruff format --check .`, `ruff check .` and `pytest` against Python 3.12, installed with
+the pinned versions from `constraints.txt`. The badge at the top of this file shows the result.
+
+Run the same three commands locally before opening a pull request:
+
+```bash
+python -m ruff format --check .
+python -m ruff check .
+python -m pytest
+```
+
 ## Pushover setup
 
 1. Create a [Pushover](https://pushover.net) account and install the app on your phone.
@@ -278,6 +294,8 @@ Notification behaviour:
 - Removals are omitted unless `notify_removals: true`.
 - Failures are announced on the transition `ok → error`, recoveries on `error → ok`; a permanently
   broken site does not notify on every run.
+- Delivery is retried up to three times on transient errors (5xx, 429, network), so a short Pushover
+  outage does not swallow the summary.
 - Pushover's free tier allows 10,000 messages per month for your account, far more than one message
   per hour.
 
@@ -318,11 +336,15 @@ Feed semantics:
 ## Exit codes and failure handling
 
 - Exit code `0`: every site was checked (including "no changes" and "no secrets configured").
-- Exit code `1`: at least one site failed — fetch error, unparsable page, invalid configuration,
-  a watch that matched zero elements, or an unreadable feed/state file.
-- Exit code `2`: usage problem, for example a missing `sites/` directory.
+- Exit code `1`: at least one site failed — a fetch error, an unparsable page, an invalid
+  configuration, a watch that matched zero elements, a snapshot the plausibility guard refused, an
+  unreadable feed or state file, or an unexpected error inside one site. A failure while writing
+  `docs/index.html` also fails the run.
+- Exit code `2`: usage problem, for example a missing `sites/` directory or an unknown `--site` slug.
 - A failure never modifies the snapshot of a site. Once the page works again, the next run compares
   against the last good snapshot and reports a recovery.
+- The feed is written before the snapshot: if a write fails halfway, the next run detects the same
+  changes again and republishes them, instead of losing them.
 
 ## CLI
 
@@ -377,8 +399,9 @@ a different identifier (new URL scheme, cache-busting ids). To restart cleanly, 
 **Renaming `sites/<slug>.yml`** resets that site: the slug names its snapshot and feed, so a rename
 starts from a fresh baseline.
 
-**`HTTP 429` or repeated `HTTP 5xx`** — the site is rate-limiting or unavailable. Lower the schedule
-frequency, or narrow the watch.
+**`HTTP 429` or repeated `HTTP 5xx`** — the site is rate-limiting or unavailable. The tool waits for
+`Retry-After` when the server sends it, retries twice, and only then fails the site. If that happens
+regularly, lower the schedule frequency or narrow the watch.
 
 **Nothing arrives on my phone** — check `PUSHOVER_TOKEN`/`PUSHOVER_USER`, check that the change was
 *reportable* (removals are not by default), and look at the run log for the
@@ -390,9 +413,10 @@ page into several watches if you only care about parts of it.
 ## Development
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev]" -c constraints.txt
 python -m pytest
 python -m ruff check .
+python -m ruff format --check .
 ```
 
 Dependencies are pinned in [`constraints.txt`](./constraints.txt); the workflows install with
@@ -404,7 +428,7 @@ Design notes worth reading before changing behaviour:
 - [`GLOSSARY.md`](./GLOSSARY.md) — the vocabulary (site, watch, item, snapshot, change, baseline,
   feed).
 - [`docs/adr/`](./docs/adr) — why items are tracked individually, why snapshots and feeds are
-  committed, and why there is no headless browser.
+  committed, why there is no headless browser, and why implausible snapshots are refused.
 
 ## License
 
