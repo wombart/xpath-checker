@@ -16,6 +16,9 @@ from . import PROJECT_URL, __version__
 
 DEFAULT_TIMEOUT = 30.0
 DEFAULT_COMPARE = ("text",)
+DEFAULT_MIN_ITEMS = 1
+DEFAULT_MAX_DROP_RATIO = 0.5
+DEFAULT_MAX_GROWTH_RATIO = 1.0
 COMPARE_MODES = frozenset({"text", "links"})
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -31,6 +34,9 @@ WATCH_KEYS = frozenset(
         "compare",
         "ignore_removals",
         "notify_removals",
+        "min_items",
+        "max_drop_ratio",
+        "max_growth_ratio",
     }
 )
 
@@ -52,6 +58,9 @@ class Watch:
     compare: frozenset[str] = field(default_factory=lambda: frozenset(DEFAULT_COMPARE))
     ignore_removals: bool = False
     notify_removals: bool = False
+    min_items: int = DEFAULT_MIN_ITEMS
+    max_drop_ratio: float = DEFAULT_MAX_DROP_RATIO
+    max_growth_ratio: float = DEFAULT_MAX_GROWTH_RATIO
 
 
 @dataclass(frozen=True)
@@ -186,6 +195,9 @@ def _parse_watch(name: str, spec: Any, where: str) -> Watch:
         compare=frozenset(compare),
         ignore_removals=_flag(spec, "ignore_removals", where),
         notify_removals=_flag(spec, "notify_removals", where),
+        min_items=_min_items(spec, where),
+        max_drop_ratio=_ratio(spec, "max_drop_ratio", DEFAULT_MAX_DROP_RATIO, where),
+        max_growth_ratio=_ratio(spec, "max_growth_ratio", DEFAULT_MAX_GROWTH_RATIO, where),
     )
 
 
@@ -219,6 +231,20 @@ def _flag(spec: Mapping[str, Any], key: str, where: str) -> bool:
     if not isinstance(value, bool):
         raise ConfigError(f"{where}: '{key}' must be true or false")
     return value
+
+
+def _min_items(spec: Mapping[str, Any], where: str) -> int:
+    value = spec.get("min_items", DEFAULT_MIN_ITEMS)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ConfigError(f"{where}: 'min_items' must be an integer >= 1")
+    return value
+
+
+def _ratio(spec: Mapping[str, Any], key: str, default: float, where: str) -> float:
+    value = spec.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
+        raise ConfigError(f"{where}: '{key}' must be a number >= 0")
+    return float(value)
 
 
 def _reject_unknown(mapping: Mapping[str, Any], allowed: frozenset[str], where: str) -> None:

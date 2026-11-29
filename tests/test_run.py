@@ -1,8 +1,9 @@
+import json
 from pathlib import Path
 
 import pytest
 
-from xpath_checker import fetch
+from xpath_checker import extract, fetch, index
 from xpath_checker.run import run
 
 SITE_YML = """
@@ -23,6 +24,14 @@ PAGE_V1 = """<html><body>
 PAGE_V2 = """<html><body>
 <article><a href="/n/two"><h3>Two</h3></a></article>
 <article><a href="/n/one"><h3>One</h3></a></article>
+</body></html>
+"""
+
+PAGE_MANY = """<html><body>
+<article><a href="/n/a"><h3>A</h3></a></article>
+<article><a href="/n/b"><h3>B</h3></a></article>
+<article><a href="/n/c"><h3>C</h3></a></article>
+<article><a href="/n/d"><h3>D</h3></a></article>
 </body></html>
 """
 
@@ -216,3 +225,108 @@ def test_unknown_site_filter_is_a_usage_error(
 
     assert code == 2
     assert "unknown site slug(s): nope" in capsys.readouterr().err
+
+
+def test_implausible_drop_fails_without_publishing_removals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _prepare(tmp_path, monkeypatch, PAGE_MANY)
+    _run(tmp_path)
+    feed_path = tmp_path / "docs" / "feeds" / "demo.xml"
+    feed_before = feed_path.read_bytes()
+    _serve(monkeypatch, PAGE_V1)
+    capsys.readouterr()
+
+    assert _run(tmp_path) == 1
+
+    error = capsys.readouterr().err
+    assert "dropped from 4 to 1" in error
+    assert "max_drop_ratio" in error
+    assert feed_path.read_bytes() == feed_before
+    stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
+    assert stored["status"] == "error"
+    assert "/n/a" in stored["watches"]["main"]
+
+
+def test_implausible_growth_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    _run(tmp_path)
+    _serve(monkeypatch, PAGE_MANY)
+    capsys.readouterr()
+
+    assert _run(tmp_path) == 1
+
+    assert "grew from 1 to 4" in capsys.readouterr().err
+
+
+def test_guard_can_be_relaxed_per_watch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sites = tmp_path / "sites"
+    sites.mkdir()
+    (sites / "demo.yml").write_text(SITE_YML + "    max_drop_ratio: 1.0\n", encoding="utf-8")
+    _serve(monkeypatch, PAGE_MANY)
+    _run(tmp_path)
+
+    _serve(monkeypatch, PAGE_V1)
+
+    assert _run(tmp_path) == 0
+
+
+def test_unexpected_error_in_one_site_does_not_stop_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sites = _prepare(tmp_path, monkeypatch)
+    (sites / "other.yml").write_text(SITE_YML, encoding="utf-8")
+    real_parse = extract.parse_document
+    calls = {"count": 0}
+
+    def flaky(page: str):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise ValueError("boom")
+        return real_parse(page)
+
+    monkeypatch.setattr(extract, "parse_document", flaky)
+
+    assert _run(tmp_path) == 1
+
+    assert "unexpected ValueError: boom" in capsys.readouterr().err
+    assert (tmp_path / "state" / "demo.json").exists()
+    assert (tmp_path / "state" / "other.json").exists()
+
+
+def test_feed_failure_keeps_the_snapshot_so_the_change_is_reported_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    _run(tmp_path)
+    feed_path = tmp_path / "docs" / "feeds" / "demo.xml"
+    feed_path.write_text("<rss><channel>", encoding="utf-8")
+    _serve(monkeypatch, PAGE_V2)
+    capsys.readouterr()
+
+    assert _run(tmp_path) == 1
+
+    stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
+    assert "/n/two" not in stored["watches"]["main"]
+
+    feed_path.unlink()
+    capsys.readouterr()
+
+    assert _run(tmp_path) == 0
+    assert "1 added" in capsys.readouterr().out
+
+
+def test_index_failure_makes_the_run_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+
+    def broken(*args: object, **kwargs: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(index, "write", broken)
+
+    assert _run(tmp_path) == 1
+    assert "cannot write the index page" in capsys.readouterr().err

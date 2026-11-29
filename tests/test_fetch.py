@@ -1,8 +1,10 @@
+import codecs
+
 import httpx
 import pytest
 
 from xpath_checker.config import Site
-from xpath_checker.fetch import FetchError, fetch_site
+from xpath_checker.fetch import MAX_RETRY_AFTER_SECONDS, FetchError, decode_body, fetch_site
 
 SITE = Site(slug="demo", name="Demo", url="https://example.com/news", watches={}, timeout=5.0)
 
@@ -65,6 +67,76 @@ def test_gives_up_after_all_attempts() -> None:
         fetch_site(SITE, client=_client(handler), sleep=lambda _seconds: None)
 
     assert len(calls) == 3
+
+
+def test_decode_body_prefers_the_header_charset() -> None:
+    assert decode_body("Grüße".encode(), "utf-8") == "Grüße"
+
+
+def test_decode_body_uses_the_meta_charset() -> None:
+    body = '<meta charset="iso-8859-1"><p>Grüße</p>'.encode("iso-8859-1")
+
+    assert "Grüße" in decode_body(body)
+
+
+def test_decode_body_falls_back_when_the_header_is_wrong() -> None:
+    body = (
+        '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><p>Grüße</p>'
+    ).encode("cp1252")
+
+    assert "Grüße" in decode_body(body, "utf-8")
+
+
+def test_decode_body_strips_a_utf8_bom() -> None:
+    assert decode_body(codecs.BOM_UTF8 + "Grüße".encode()) == "Grüße"
+
+
+def test_decode_body_falls_back_to_cp1252_without_hints() -> None:
+    assert "Grüße" in decode_body("Grüße".encode("cp1252"))
+
+
+def test_decode_body_replaces_undecodable_bytes() -> None:
+    assert decode_body(b"a\x81b") == "a\ufffdb"
+
+
+def test_retry_after_header_is_used() -> None:
+    responses = [
+        httpx.Response(429, headers={"retry-after": "30"}),
+        httpx.Response(200, text="ok"),
+    ]
+    waits: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return responses.pop(0)
+
+    _url, body = fetch_site(SITE, client=_client(handler), sleep=waits.append)
+
+    assert body == "ok"
+    assert waits == [30.0]
+
+
+def test_retry_after_is_capped() -> None:
+    responses = [
+        httpx.Response(503, headers={"retry-after": "3600"}),
+        httpx.Response(200, text="ok"),
+    ]
+    waits: list[float] = []
+
+    fetch_site(SITE, client=_client(lambda request: responses.pop(0)), sleep=waits.append)
+
+    assert waits == [MAX_RETRY_AFTER_SECONDS]
+
+
+def test_unparseable_retry_after_falls_back_to_backoff() -> None:
+    responses = [
+        httpx.Response(503, headers={"retry-after": "Wed, 21 Oct 2015 07:28:00 GMT"}),
+        httpx.Response(200, text="ok"),
+    ]
+    waits: list[float] = []
+
+    fetch_site(SITE, client=_client(lambda request: responses.pop(0)), sleep=waits.append)
+
+    assert waits == [1.0]
 
 
 def test_follows_redirects() -> None:

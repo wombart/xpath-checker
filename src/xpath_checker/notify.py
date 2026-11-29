@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import sys
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -17,8 +19,12 @@ MAX_TITLE_CHARS = 250
 MAX_URL_CHARS = 512
 MAX_ITEMS_PER_WATCH = 3
 PAGES_URL_ENV = "FEED_INDEX_URL"
+NOTIFY_RETRIES = 2
+NOTIFY_BACKOFF_SECONDS = 1.0
 
 MARKERS = {"added": "+", "removed": "-", "modified": "~"}
+
+Sleep = Callable[[float], None]
 
 
 class NotifyError(Exception):
@@ -107,19 +113,40 @@ def notify_from_env(title: str, message: str, url: str | None) -> bool:
     return True
 
 
-def send(*, token: str, user: str, title: str, message: str, url: str | None = None) -> None:
+def send(
+    *,
+    token: str,
+    user: str,
+    title: str,
+    message: str,
+    url: str | None = None,
+    sleep: Sleep = time.sleep,
+) -> None:
     data = {"token": token, "user": user, "title": title, "message": message, "priority": "0"}
     if url and _is_web_url(url) and len(url) <= MAX_URL_CHARS:
         data["url"] = url
         data["url_title"] = "Open feeds"
-    try:
-        response = httpx.post(PUSHOVER_URL, data=data, timeout=30.0)
-    except httpx.HTTPError as exc:
-        raise NotifyError(f"cannot reach Pushover: {exc}") from exc
-    if response.status_code >= 400:
-        raise NotifyError(
-            f"Pushover rejected the message (HTTP {response.status_code}): {response.text[:200]}"
-        )
+
+    last_error = "unknown error"
+    for attempt in range(NOTIFY_RETRIES + 1):
+        try:
+            response = httpx.post(PUSHOVER_URL, data=data, timeout=30.0)
+        except httpx.HTTPError as exc:
+            last_error = f"cannot reach Pushover: {exc}"
+        else:
+            if response.status_code < 400:
+                return
+            last_error = (
+                f"Pushover rejected the message (HTTP {response.status_code}): "
+                f"{response.text[:200]}"
+            )
+            if response.status_code < 500 and response.status_code != 429:
+                raise NotifyError(last_error)
+
+        if attempt < NOTIFY_RETRIES:
+            sleep(NOTIFY_BACKOFF_SECONDS * (2**attempt))
+
+    raise NotifyError(last_error)
 
 
 def _change_lines(changes: list[SiteChange]) -> list[tuple[str, int]]:

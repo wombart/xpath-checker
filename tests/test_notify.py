@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import pytest
 
 from xpath_checker.diff import Change
@@ -116,3 +118,62 @@ def test_notify_from_env_skips_without_secrets(
     assert notify_from_env("Title", "Message", None) is False
 
     assert "skipping Pushover notification" in capsys.readouterr().err
+
+
+@dataclass
+class _Response:
+    status_code: int
+    text: str = ""
+
+
+def _response(status_code: int) -> _Response:
+    return _Response(status_code)
+
+
+def test_send_retries_server_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    statuses = [503, 200]
+    calls: list[int] = []
+    waits: list[float] = []
+
+    def fake_post(*args: object, **kwargs: object) -> object:
+        calls.append(1)
+        return _response(statuses[len(calls) - 1])
+
+    monkeypatch.setattr("xpath_checker.notify.httpx.post", fake_post)
+
+    send(token="t", user="u", title="T", message="M", sleep=waits.append)
+
+    assert len(calls) == 2
+    assert waits == [1.0]
+
+
+def test_send_does_not_retry_client_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+
+    def fake_post(*args: object, **kwargs: object) -> object:
+        calls.append(1)
+        return _response(400)
+
+    monkeypatch.setattr("xpath_checker.notify.httpx.post", fake_post)
+
+    with pytest.raises(NotifyError):
+        send(token="t", user="u", title="T", message="M", sleep=lambda _seconds: None)
+
+    assert len(calls) == 1
+
+
+def test_send_gives_up_after_all_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+    waits: list[float] = []
+
+    def fake_post(*args: object, **kwargs: object) -> object:
+        calls.append(1)
+        return _response(500)
+
+    monkeypatch.setattr("xpath_checker.notify.httpx.post", fake_post)
+
+    with pytest.raises(NotifyError, match="HTTP 500"):
+        send(token="t", user="u", title="T", message="M", sleep=waits.append)
+
+    assert len(calls) == 3
+    assert waits == [1.0, 2.0]

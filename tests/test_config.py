@@ -54,6 +54,9 @@ watches:
     compare: [text, links]
     ignore_removals: true
     notify_removals: false
+    min_items: 3
+    max_drop_ratio: 0.25
+    max_growth_ratio: 2
 """,
     )
     site = load_site(path)
@@ -65,6 +68,9 @@ watches:
     assert watch.compare == frozenset({"text", "links"})
     assert watch.exclude_xpath == (".//*[contains(@class,'timer')]",)
     assert watch.ignore_removals is True
+    assert watch.min_items == 3
+    assert watch.max_drop_ratio == 0.25
+    assert watch.max_growth_ratio == 2.0
 
 
 @pytest.mark.parametrize(
@@ -79,6 +85,9 @@ watches:
         ("unknown key(s) ['selctor']", VALID + "    selctor: //p\n"),
         ("invalid XPath", VALID + "    exclude_xpath: ['//a[' ]\n"),
         ("must be a string or a list", VALID + "    exclude_xpath:\n      nested: true\n"),
+        ("'min_items' must be an integer >= 1", VALID + "    min_items: 0\n"),
+        ("'max_drop_ratio' must be a number >= 0", VALID + "    max_drop_ratio: -0.5\n"),
+        ("'max_growth_ratio' must be a number >= 0", VALID + "    max_growth_ratio: many\n"),
         ("watch name", VALID.replace("  main:", "  Main:")),
     ],
 )

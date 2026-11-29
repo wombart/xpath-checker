@@ -30,7 +30,10 @@ jobs:
           cache: pip
 
       - name: Install xpath-checker
-        run: pip install .
+        run: pip install . -c constraints.txt
+
+      - name: Validate configuration
+        run: xpath-checker validate
 
       - name: Check watched pages
         env:
@@ -58,4 +61,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add state docs
           git commit -m "chore: update snapshots and feeds"
-          git push
+
+          # Someone may have pushed to main while this run was fetching pages.
+          for attempt in 1 2 3; do
+            git pull --rebase --autostash || true
+            if git push; then
+              exit 0
+            fi
+            echo "Push failed (attempt $attempt), retrying in 5s."
+            sleep 5
+          done
+          exit 1

@@ -1,5 +1,6 @@
 # xpath-checker
 
+[![ci](https://github.com/wombart/xpath-checker/actions/workflows/ci.yml/badge.svg)](https://github.com/wombart/xpath-checker/actions/workflows/ci.yml)
 [![check](https://github.com/wombart/xpath-checker/actions/workflows/check.yml/badge.svg)](https://github.com/wombart/xpath-checker/actions/workflows/check.yml)
 [![pages build and deployment](https://github.com/wombart/xpath-checker/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/wombart/xpath-checker/actions/workflows/pages/pages-build-deployment)
 
@@ -85,6 +86,9 @@ watches:                               # required, at least one
     compare: [text]                    # optional, "text" and/or "links"
     ignore_removals: false             # optional, default false
     notify_removals: false             # optional, default false
+    min_items: 1                       # optional, fewer matches are an error
+    max_drop_ratio: 0.5                # optional, bigger drops are an error
+    max_growth_ratio: 1.0              # optional, bigger growth is an error
 ```
 
 ### Keys
@@ -104,6 +108,9 @@ watches:                               # required, at least one
 | `compare`              | no       | `[text]` | `text` compares normalized text, `links` also compares descendant `href` values     |
 | `ignore_removals`      | no       | `false`  | Drop removals entirely: no feed entry, no snapshot entry, no notification           |
 | `notify_removals`      | no       | `false`  | Include removals in the Pushover summary (they always appear in the feed)           |
+| `min_items`            | no       | `1`      | Fewer matched items than this is treated as an error                                |
+| `max_drop_ratio`       | no       | `0.5`    | A drop larger than this fraction of the last snapshot is an error                   |
+| `max_growth_ratio`     | no       | `1.0`    | A growth larger than this fraction of the last snapshot is an error                 |
 
 All `*_xpath` values are evaluated **relative to the matched element**, so `.//a/@href` means "the
 first link inside this item".
@@ -150,6 +157,32 @@ watches:
 
 The expressions are evaluated relative to each item, and only affect comparison — identity
 (`id_xpath`) and the published title/link still see the whole element.
+
+### Refusing implausible snapshots
+
+A selector that silently stops matching, or a page that only half renders behind a bot check, would
+otherwise look like "ten articles were removed". Three guards stop that before anything is written:
+
+| Key                | Default | Trigger                                                       |
+| ------------------ | ------- | ------------------------------------------------------------- |
+| `min_items`        | `1`     | The watch matched fewer items than this                       |
+| `max_drop_ratio`   | `0.5`   | The item count fell by more than 50 % since the last snapshot |
+| `max_growth_ratio` | `1.0`   | The item count grew by more than 100 % since the last snapshot |
+
+When a guard trips, the site is reported as failed: the snapshot is **not** replaced, the feed gets
+**no** entries, the run exits non-zero and Pushover announces a single "site failed" message. The
+log names the watch, the counts and the way out — either relax the limit for that watch or delete
+`state/<slug>.json` to start from a fresh baseline.
+
+```yaml
+watches:
+  archive:
+    xpath: //article
+    # this list legitimately shrinks to a handful of entries at times
+    max_drop_ratio: 1.0
+```
+
+Only runs with an existing snapshot are checked: the first run of a watch is always a baseline.
 
 ### Pagination caveat
 
@@ -325,6 +358,15 @@ markup, the content is rendered by JavaScript, a bot check returned a different 
 now needs a different path. Run `xpath-checker validate --fetch` to reproduce, then inspect the page
 in a browser.
 
+**`item count dropped from 12 to 3`** — the plausibility guard refused the snapshot, because such a
+jump usually means a broken selector, not twelve deleted articles. Check the page with
+`xpath-checker validate --fetch`. If the drop is real, raise `max_drop_ratio` for that watch (or
+delete `state/<slug>.json` to re-baseline).
+
+**Garbled text in the feed (`Ã¼` instead of `ü`)** — the page declares a charset that does not match
+its bytes. The tool prefers the HTTP header, then `<meta charset>`, then UTF-8, then Windows-1252;
+if all of that guesses wrong, the page needs a fix on the site's side.
+
 **A page needs JavaScript** — out of scope by design (see
 [the ADR](./docs/adr/0003-static-http-only.md)). Look for an API or an existing feed to watch.
 
@@ -352,6 +394,10 @@ pip install -e ".[dev]"
 python -m pytest
 python -m ruff check .
 ```
+
+Dependencies are pinned in [`constraints.txt`](./constraints.txt); the workflows install with
+`pip install . -c constraints.txt` so a scheduled run cannot drift with a new upstream release.
+After changing `pyproject.toml`, regenerate the file as described in its header comment.
 
 Design notes worth reading before changing behaviour:
 

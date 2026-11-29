@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import sys
 import time
+import traceback
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import config, diff, extract, feed, fetch, index, notify, state
+from . import config, diff, extract, feed, fetch, index, notify, plausibility, state
 
 POLITENESS_DELAY_SECONDS = 1.0
 
@@ -72,12 +73,29 @@ def run(
     for position, site in enumerate(sites):
         if position and not dry_run:
             sleep(POLITENESS_DELAY_SECONDS)
-        results.append(
-            _check_site(site, state_dir=state_dir, docs_dir=docs_dir, now=now, dry_run=dry_run)
-        )
+        try:
+            results.append(
+                _check_site(site, state_dir=state_dir, docs_dir=docs_dir, now=now, dry_run=dry_run)
+            )
+        except Exception as exc:  # one broken page must not stop the run
+            traceback.print_exc()
+            results.append(
+                _record_failure(
+                    site.slug,
+                    site.name,
+                    state_dir,
+                    f"unexpected {type(exc).__name__}: {exc}",
+                    dry_run=dry_run,
+                )
+            )
 
+    run_failed = False
     if not dry_run:
-        index.write(docs_dir)
+        try:
+            index.write(docs_dir)
+        except OSError as exc:
+            print(f"error: cannot write the index page: {exc}", file=sys.stderr)
+            run_failed = True
 
     failures = 0
     for result in results:
@@ -87,7 +105,7 @@ def run(
     if notifications:
         _notify(results, dry_run=dry_run)
 
-    return 1 if failures else 0
+    return 1 if failures or run_failed else 0
 
 
 def _check_site(
@@ -110,6 +128,12 @@ def _check_site(
             snapshots[watch.name] = items
     except (fetch.FetchError, extract.ExtractError) as exc:
         return _record_failure(site.slug, site.name, state_dir, str(exc), dry_run=dry_run)
+
+    plausibility_errors = _implausible(site, previous, snapshots)
+    if plausibility_errors:
+        return _record_failure(
+            site.slug, site.name, state_dir, "; ".join(plausibility_errors), dry_run=dry_run
+        )
 
     result = SiteResult(slug=site.slug, name=site.name)
     entries: list[feed.FeedEntry] = []
@@ -142,15 +166,33 @@ def _check_site(
     if dry_run:
         return result
 
-    state.save_state(state_path, fresh)
+    # Feed first: entries carry deterministic GUIDs, so a retry after a state write
+    # failure re-publishes the same entries instead of losing or duplicating them.
     try:
         feed.publish(docs_dir / "feeds" / f"{site.slug}.xml", site, entries, generated_at=now)
-    except feed.FeedError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        state.save_state(state_path, fresh)
+    except (feed.FeedError, OSError) as exc:
+        print(f"error: {site.slug}: {exc}", file=sys.stderr)
         result.status = "error"
         result.error = str(exc)
         result.transition = result.transition or "failed"
     return result
+
+
+def _implausible(
+    site: config.Site, previous: state.SiteState | None, snapshots: dict[str, list[extract.Item]]
+) -> list[str]:
+    """Collect guard violations for every watch that already has a snapshot."""
+    errors: list[str] = []
+    for watch in site.watches.values():
+        stored = previous.items(watch.name) if previous is not None else None
+        if stored is None:
+            continue
+        try:
+            plausibility.check(watch, stored, snapshots[watch.name], slug=site.slug)
+        except plausibility.ImplausibleSnapshot as exc:
+            errors.append(str(exc))
+    return errors
 
 
 def _record_failure(
