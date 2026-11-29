@@ -1,0 +1,61 @@
+name: check
+
+on:
+  schedule:
+    # Every hour. Change this to watch less or more often.
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Fetch and diff without writing files or sending notifications
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xpath-checker
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install xpath-checker
+        run: pip install .
+
+      - name: Check watched pages
+        env:
+          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+          FEED_INDEX_URL: ${{ vars.FEED_INDEX_URL }}
+        run: |
+          if [ "${{ inputs.dry-run }}" = "true" ]; then
+            xpath-checker run --dry-run --no-notify
+          else
+            xpath-checker run
+          fi
+
+      # Snapshots and feeds are the state of this tool: commit them even when a
+      # site failed, so the failure status is remembered and the next run can
+      # report a recovery.
+      - name: Commit snapshots and feeds
+        if: always()
+        run: |
+          if [ -z "$(git status --porcelain -- state docs)" ]; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state docs
+          git commit -m "chore: update snapshots and feeds"
+          git push

@@ -1,0 +1,126 @@
+"""Command line interface."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import click
+
+from . import __version__, extract, fetch
+from .config import load_sites
+from .run import run as run_checks
+
+SITES_DIR = click.Path(file_okay=False, path_type=Path)
+STATE_DIR = click.Path(file_okay=False, path_type=Path)
+DOCS_DIR = click.Path(file_okay=False, path_type=Path)
+
+CONFIG_TEMPLATE = """# xpath-checker site configuration.
+# The file name ("{slug}") is this site's stable identity: it names the state file
+# and the published feed (docs/feeds/{slug}.xml). Renaming the file resets history.
+name: {title}
+url: {url}
+
+watches:
+  # A watch tracks every element its XPath expression matches.
+  main:
+    xpath: //article
+    # Relative to each matched element. Items are re-identified by this value, so it
+    # must stay stable across runs (a link or an id attribute).
+    id_xpath: .//a/@href
+    # Optional: text used as the feed entry title.
+    title_xpath: .//h2//text()
+    # Optional: link used as the feed entry link.
+    link_xpath: .//a/@href
+    # What counts as item content. Add "links" to also compare descendant hrefs.
+    compare: [text]
+"""
+
+
+@click.group()
+@click.version_option(__version__, prog_name="xpath-checker")
+def main() -> None:
+    """Watch XPath-selected elements of web pages for changes."""
+
+
+@main.command("run")
+@click.option("--sites-dir", type=SITES_DIR, default=Path("sites"), show_default=True)
+@click.option("--state-dir", type=STATE_DIR, default=Path("state"), show_default=True)
+@click.option("--docs-dir", type=DOCS_DIR, default=Path("docs"), show_default=True)
+@click.option("--site", "site_filter", multiple=True, help="Only check this site slug.")
+@click.option("--dry-run", is_flag=True, help="Fetch and diff without writing files or notifying.")
+@click.option("--no-notify", is_flag=True, help="Never send Pushover messages.")
+def run_command(
+    sites_dir: Path,
+    state_dir: Path,
+    docs_dir: Path,
+    site_filter: tuple[str, ...],
+    dry_run: bool,
+    no_notify: bool,
+) -> None:
+    """Check every configured site once."""
+    code = run_checks(
+        sites_dir=sites_dir,
+        state_dir=state_dir,
+        docs_dir=docs_dir,
+        only=site_filter,
+        dry_run=dry_run,
+        notifications=not no_notify,
+    )
+    raise SystemExit(code)
+
+
+@main.command("validate")
+@click.option("--sites-dir", type=SITES_DIR, default=Path("sites"), show_default=True)
+@click.option(
+    "--fetch",
+    "do_fetch",
+    is_flag=True,
+    help="Also fetch each page and report how many items every watch matches.",
+)
+def validate_command(sites_dir: Path, do_fetch: bool) -> None:
+    """Validate site configuration files without changing any state."""
+    sites, errors = load_sites(sites_dir)
+    failures = len(errors)
+    for _slug, error in errors:
+        click.echo(f"error: {error}", err=True)
+
+    for site in sites:
+        if not do_fetch:
+            click.echo(f"ok: {site.slug} ({len(site.watches)} watch(es))")
+            continue
+        try:
+            _, html_text = fetch.fetch_site(site)
+            tree = extract.parse_document(html_text)
+            for watch in site.watches.values():
+                items, warnings = extract.extract_items(tree, watch, site)
+                click.echo(f"ok: {site.slug}/{watch.name} matched {len(items)} item(s)")
+                for warning in warnings:
+                    click.echo(f"warning: {site.slug}: {warning}", err=True)
+        except (fetch.FetchError, extract.ExtractError) as exc:
+            click.echo(f"error: {exc}", err=True)
+            failures += 1
+
+    if failures:
+        raise SystemExit(1)
+
+
+@main.command("init")
+@click.argument("slug")
+@click.option("--url", required=True, help="Absolute URL of the page to watch.")
+@click.option("--sites-dir", type=SITES_DIR, default=Path("sites"), show_default=True)
+@click.option("--force", is_flag=True, help="Overwrite an existing configuration file.")
+def init_command(slug: str, url: str, sites_dir: Path, force: bool) -> None:
+    """Write a starter configuration file for SLUG."""
+    path = sites_dir / f"{slug}.yml"
+    if path.exists() and not force:
+        raise SystemExit(f"error: {path} already exists (use --force to overwrite)")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        CONFIG_TEMPLATE.format(slug=slug, title=slug.replace("-", " ").title(), url=url),
+        encoding="utf-8",
+    )
+    click.echo(f"created {path}")
+
+
+if __name__ == "__main__":
+    main()

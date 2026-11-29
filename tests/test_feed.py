@@ -1,0 +1,67 @@
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from xpath_checker.config import Site
+from xpath_checker.extract import Item
+from xpath_checker.feed import MAX_ENTRIES, load_entries, publish, read_channel
+
+SITE = Site(slug="demo", name="Demo", url="https://example.com/news", watches={})
+
+
+def _entry(slug: str, item_id: str, published: datetime, watch: str = "main"):
+    from xpath_checker.feed import entry_for_baseline
+
+    item = Item(id=item_id, hash=f"hash-{item_id}", title=f"Title {item_id}", link=None)
+    return entry_for_baseline(slug, watch, item, published)
+
+
+def test_publish_writes_readable_feed(tmp_path: Path) -> None:
+    path = tmp_path / "feeds" / "demo.xml"
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+
+    publish(path, SITE, [_entry("demo", "a", moment)], generated_at=moment)
+
+    entries = load_entries(path)
+    assert [entry.title for entry in entries] == ["Title a"]
+    assert entries[0].guid
+    assert "2026" in path.read_text(encoding="utf-8")
+    channel = read_channel(path)
+    assert channel is not None
+    assert (channel.title, channel.count) == ("Demo", 1)
+
+
+def test_republishing_the_same_change_does_not_duplicate_entries(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    entry = _entry("demo", "a", moment)
+
+    publish(path, SITE, [entry], generated_at=moment)
+    publish(path, SITE, [entry], generated_at=moment)
+
+    assert len(load_entries(path)) == 1
+
+
+def test_feed_keeps_newest_entries_within_cap(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    entries = [
+        _entry("demo", f"item-{index:03d}", moment + timedelta(minutes=index))
+        for index in range(MAX_ENTRIES + 5)
+    ]
+
+    publish(path, SITE, entries, generated_at=moment)
+
+    stored = load_entries(path)
+    assert len(stored) == MAX_ENTRIES
+    assert stored[0].title == f"Title item-{MAX_ENTRIES + 4:03d}"
+
+
+def test_last_build_date_tracks_newest_entry(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+
+    publish(path, SITE, [], generated_at=moment)
+    publish(path, SITE, [_entry("demo", "a", moment)], generated_at=moment)
+    rendered = path.read_text(encoding="utf-8")
+
+    assert "Fri, 02 Jan 2026 03:04:05 +0000" in rendered

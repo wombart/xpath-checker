@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Magic: The Gathering - News Archive</title>
+    <link>https://magic.wizards.com/en/news/archive</link>
+    <description>Changes detected on Magic: The Gathering - News Archive by xpath-checker</description>
+    <language>en</language>
+    <lastBuildDate>Sun, 29 Nov 2026 17:51:12 +0000</lastBuildDate>
+    <generator>xpath-checker 0.1.0</generator>
+    <item>
+      <title>Arena Direct for Magic: The Gathering® | Star Trek™, December 4–13</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/arena-direct</link>
+      <guid isPermaLink="false">7d604a0d225d276b4ef4133ccad7258f</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>MTG Arena Announcements – November 23, 2026</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/announcements-november-23-2026</link>
+      <guid isPermaLink="false">cf653f6e77b087d42f027cb9aceb4a80</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Design Files: Fifth Dawn, Part 4</title>
+      <link>https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-4</link>
+      <guid isPermaLink="false">3dae0689fbef812c0187da84c715ad14</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Magic Rules Blog: Mana Abilities</title>
+      <link>https://magic.wizards.com/en/news/feature/magic-rules-blog-mana-abilities</link>
+      <guid isPermaLink="false">31c5f42ac3e88a40e98c6060375b2554</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Secret Lair: My Arrakis, My Superdrop</title>
+      <link>https://magic.wizards.com/en/news/announcements/secret-lair-my-arrakis-my-superdrop</link>
+      <guid isPermaLink="false">4e65d071e5a55008b144654b40c2f102</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>MTG Arena Announcements – November 16, 2026</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/announcements-november-16-2026</link>
+      <guid isPermaLink="false">1d6af2ccdd5233751f415ec25a5fd5dd</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Design Files: Fifth Dawn, Part 3</title>
+      <link>https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-3</link>
+      <guid isPermaLink="false">0bef3ac6e32e85fd67ba4d60ef910685</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Everything New for Competitive Play in 2027</title>
+      <link>https://magic.wizards.com/en/news/announcements/everything-new-for-competitive-play-in-2027</link>
+      <guid isPermaLink="false">e23be35b851609e23fdbde3232a6e4b9</guid>
+      <pubDate>Sun, 29 Nov 2026 17:51:12 +0000</pubDate>
+      <description>baseline in watch archive</description>
+      <category>archive</category>
+    </item>
+  </channel>
+</rss>

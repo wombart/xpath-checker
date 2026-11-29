@@ -1,1 +1,290 @@
 # xpath-checker
+
+Watch elements of web pages for changes. Define an XPath per page, let a scheduled GitHub Action
+run the checks, get a Pushover notification when something changed, and publish an RSS feed per
+page on GitHub Pages.
+
+## What it does
+
+- Fetches each configured page over plain HTTP and evaluates every configured **watch** (an XPath
+  expression).
+- Compares the matched elements with the previous run and classifies each difference as
+  **added**, **removed** or **modified**. Reordering alone is never a change.
+- Sends **one** Pushover summary per run (only when something happened).
+- Writes an **RSS feed per site** plus a landing page, ready to be served by GitHub Pages.
+- Keeps working when one site breaks: failures are isolated, reported, and never look like
+  "everything was removed".
+
+## What it does not do
+
+- **No JavaScript rendering.** Pages that build their content in the browser match zero elements
+  and fail loudly. Watch an API or the site's own feed instead.
+- No logins, cookies or CAPTCHA solving.
+- No image or binary diffing — only text (and optionally links) is compared.
+- No per-item notification spam: one message per run, everything else goes into the feeds.
+
+## How it works
+
+One configuration file per site lives in `sites/`. The file name is the site's **slug** and is used
+as its stable identity:
+
+| Path                    | Written by | Purpose                                          |
+| ----------------------- | ---------- | ------------------------------------------------ |
+| `sites/<slug>.yml`      | you        | URL and watches for one site                     |
+| `state/<slug>.json`     | the tool   | snapshot of the last successful run, plus status |
+| `docs/feeds/<slug>.xml` | the tool   | RSS feed of the changes detected for that site   |
+| `docs/index.html`       | the tool   | landing page listing all feeds                   |
+
+`state/` and `docs/` are meant to be committed: the snapshot is what makes the next run able to
+tell what changed, and GitHub Pages needs the feeds in the repository. Nothing else is written.
+
+## Quick start
+
+Requires Python 3.12 or newer.
+
+```bash
+pip install -e ".[dev]"
+
+# try the bundled example without touching anything
+xpath-checker validate --fetch
+xpath-checker run --dry-run --no-notify
+
+# a real run: writes state/ and docs/
+xpath-checker run --no-notify
+```
+
+Create a configuration for your own page:
+
+```bash
+xpath-checker init my-page --url https://example.com/news
+```
+
+Then edit `sites/my-page.yml` and run `xpath-checker validate --fetch`. The `--fetch` flag reports
+how many items each watch matches — the quickest way to find out whether your XPath is right.
+
+## Configuration
+
+```yaml
+# sites/my-page.yml — the file name is the site's slug: "my-page"
+name: Example News                     # optional, used as the feed title
+url: https://example.com/news          # required, absolute http(s) URL
+timeout: 30                            # optional, seconds per request
+headers:                               # optional, merged over the defaults
+  Accept-Language: en-US
+
+watches:                               # required, at least one
+  latest:                              # watch name, shown in the feed
+    xpath: //article                   # required, must select elements
+    id_xpath: .//h2/a/@href            # optional, item identity
+    title_xpath: .//h2//text()         # optional, feed entry title
+    link_xpath: .//h2/a/@href          # optional, feed entry link
+    compare: [text]                    # optional, "text" and/or "links"
+    ignore_removals: false             # optional, default false
+    notify_removals: false             # optional, default false
+```
+
+### Keys
+
+| Key                    | Required | Default  | Meaning                                                                             |
+| ---------------------- | -------- | -------- | ----------------------------------------------------------------------------------- |
+| `name`                 | no       | the slug | Feed title                                                                          |
+| `url`                  | yes      | —        | Page to fetch                                                                       |
+| `timeout`              | no       | `30`     | Seconds per request                                                                 |
+| `headers`              | no       | `{}`     | Extra request headers                                                               |
+| `watches`              | yes      | —        | Named watches, at least one                                                         |
+| `watches.<name>.xpath` | yes      | —        | Selects the elements to track; must return elements, not attributes or text         |
+| `id_xpath`             | no       | —        | Relative XPath whose value identifies an item across runs (e.g. `@href`)            |
+| `title_xpath`          | no       | —        | Relative XPath for the feed entry title                                             |
+| `link_xpath`           | no       | —        | Relative XPath for the feed entry link; resolved against `url`                      |
+| `compare`              | no       | `[text]` | `text` compares normalized text, `links` also compares descendant `href` values     |
+| `ignore_removals`      | no       | `false`  | Drop removals entirely: no feed entry, no snapshot entry, no notification           |
+| `notify_removals`      | no       | `false`  | Include removals in the Pushover summary (they always appear in the feed)           |
+
+All `*_xpath` values are evaluated **relative to the matched element**, so `.//a/@href` means "the
+first link inside this item".
+
+### How items are identified
+
+Each matched element becomes one item. Its **item ID** is:
+
+1. the trimmed value of `id_xpath`, if configured and non-empty, or
+2. `content:<hash>` — a hash of the normalized content — when `id_xpath` is missing or empty.
+
+The identifier must be stable across runs: use a link, an id attribute, or anything else the site
+does not shuffle. Keep `id_xpath` **raw** (don't turn it into an absolute URL) so that a domain or
+protocol change does not invalidate every item.
+
+If the same `id_xpath` value occurs more than once on a page, those items fall back to their content
+hash and a warning is printed — the tool never silently merges two different items.
+
+### What counts as a change
+
+- **added** — item ID present now, absent in the snapshot.
+- **removed** — item ID present in the snapshot, absent now.
+- **modified** — same item ID, different content hash.
+- The order of items is irrelevant.
+- Text is compared after Unicode NFC normalization and whitespace collapsing, so reformatting the
+  HTML does not count.
+
+### Pagination caveat
+
+If a watch selects the entries of a paginated list, new entries push old ones off the page. Those
+old entries are genuinely gone from the watched page and will be reported as **removed**. Removals
+are therefore not pushed by default; if the feed gets noisy, either watch a smaller scope (one
+section, one page) or set `ignore_removals: true`.
+
+### A real example
+
+[`sites/mtg-news.yml`](./sites/mtg-news.yml) watches the Magic: The Gathering news archive:
+
+```yaml
+watches:
+  archive:
+    xpath: //article
+    id_xpath: .//h3/ancestor::a/@href
+    title_xpath: .//h3//text()
+    link_xpath: .//h3/ancestor::a/@href
+    compare: [text]
+```
+
+## GitHub Actions setup
+
+The workflow lives in [`.github/workflows/check.yml`](./.github/workflows/check.yml) and runs hourly.
+
+1. **Add configuration files** under `sites/` and commit them.
+2. **Allow the workflow to push.** The workflow declares `permissions: contents: write`. If your
+   organization restricts this, set *Settings → Actions → General → Workflow permissions* to
+   *Read and write permissions*.
+3. **Add the Pushover secrets** (see below). Without them the run still works — it warns and skips
+   notifications, which is why forks and local runs are not red.
+4. **Optionally set a repository variable** `FEED_INDEX_URL` (for example
+   `https://<user>.github.io/<repo>/`). It becomes the link attached to every Pushover message.
+5. **Enable GitHub Pages**: *Settings → Pages → Build and deployment → Source: Deploy from a
+   branch*, branch `main`, folder `/docs`.
+6. **Adjust the schedule** in the workflow (`cron: "0 * * * *"` is hourly). Manual runs are possible
+   via *Actions → check → Run workflow*; enable `dry-run` there to try a change without writing.
+
+> Pages on a **private** repository requires a paid GitHub plan, and everything in `state/` and
+> `docs/` becomes publicly readable. Don't watch pages whose content you cannot publish.
+
+The workflow commits `state/` and `docs/` back to `main` only when their content actually changed.
+A failing site commits its `status: error` once (not on every retry), so you get exactly one
+notification when something breaks and one when it recovers.
+
+## Pushover setup
+
+1. Create a [Pushover](https://pushover.net) account and install the app on your phone.
+2. Register an application at <https://pushover.net/apps/build> to get an **API token**. Register
+   your own app — never reuse a token that is published in someone else's repository.
+3. Copy your **user key** from the Pushover dashboard.
+4. Add both as repository secrets: `PUSHOVER_TOKEN` (the app token) and `PUSHOVER_USER` (your user
+   key).
+
+Notification behaviour:
+
+- One summary message per run, only when something happened.
+- Grouped by site → watch, up to three item titles each, then `…and N more in <watch>`.
+- The message is trimmed to Pushover's 1024-character limit; the feed is the complete record.
+- Removals are omitted unless `notify_removals: true`.
+- Failures are announced on the transition `ok → error`, recoveries on `error → ok`; a permanently
+  broken site does not notify on every run.
+- Pushover's free tier allows 10,000 messages per month for your account, far more than one message
+  per hour.
+
+## RSS feeds and GitHub Pages
+
+With Pages enabled, every site is published at:
+
+```
+https://<user>.github.io/<repo>/                       # index of all feeds
+https://<user>.github.io/<repo>/feeds/<slug>.xml       # one feed per site
+```
+
+Feed semantics:
+
+- One entry per change, with the item title, item link and the watch name as the category.
+- The `guid` is a deterministic hash of site, watch, change type, item ID and content hash. Running
+  the same detection twice never creates duplicate entries.
+- Entries are immutable: a modification adds a new entry and leaves the old one untouched.
+- Each feed keeps its newest 100 entries; older entries are dropped. RSS is a window, not an archive.
+- The first run of a site seeds the feed with the current items ("baseline") so the feed is not
+  empty and you can verify the format immediately.
+
+## Exit codes and failure handling
+
+- Exit code `0`: every site was checked (including "no changes" and "no secrets configured").
+- Exit code `1`: at least one site failed — fetch error, unparsable page, invalid configuration,
+  a watch that matched zero elements, or an unreadable feed/state file.
+- Exit code `2`: usage problem, for example a missing `sites/` directory.
+- A failure never modifies the snapshot of a site. Once the page works again, the next run compares
+  against the last good snapshot and reports a recovery.
+
+## CLI
+
+```bash
+xpath-checker run [--sites-dir PATH] [--state-dir PATH] [--docs-dir PATH]
+                  [--site SLUG ...] [--dry-run] [--no-notify]
+xpath-checker validate [--sites-dir PATH] [--fetch]
+xpath-checker init SLUG --url URL [--sites-dir PATH] [--force]
+```
+
+- `run` — check all configured sites once.
+- `validate` — check the configuration files only; with `--fetch`, also fetch every page and report
+  how many items each watch matches.
+- `init` — write a commented starter configuration file.
+- `--dry-run` — fetch and diff, print the result, write nothing, notify nobody.
+- `--site` — restrict a run to specific slugs (repeatable).
+
+### Environment variables
+
+| Variable         | Used for                                                            |
+| ---------------- | ------------------------------------------------------------------- |
+| `PUSHOVER_TOKEN` | Pushover application API token                                      |
+| `PUSHOVER_USER`  | Pushover user (or group) key                                        |
+| `FEED_INDEX_URL` | Link attached to Pushover messages, usually your Pages landing page |
+
+## Troubleshooting
+
+**`matched 0 elements`** — the selector no longer matches. Common causes: the site changed its
+markup, the content is rendered by JavaScript, a bot check returned a different page, or the page
+now needs a different path. Run `xpath-checker validate --fetch` to reproduce, then inspect the page
+in a browser.
+
+**A page needs JavaScript** — out of scope by design (see
+[the ADR](./docs/adr/0003-static-http-only.md)). Look for an API or an existing feed to watch.
+
+**Sudden flood of added/removed items** — you changed `xpath` or `id_xpath`, or the site switched to
+a different identifier (new URL scheme, cache-busting ids). To restart cleanly, delete
+`state/<slug>.json`: the next run becomes the new baseline and reports no changes.
+
+**Renaming `sites/<slug>.yml`** resets that site: the slug names its snapshot and feed, so a rename
+starts from a fresh baseline.
+
+**`HTTP 429` or repeated `HTTP 5xx`** — the site is rate-limiting or unavailable. Lower the schedule
+frequency, or narrow the watch.
+
+**Nothing arrives on my phone** — check `PUSHOVER_TOKEN`/`PUSHOVER_USER`, check that the change was
+*reportable* (removals are not by default), and look at the run log for the
+`skipping Pushover notification` notice.
+
+**A watch returns hundreds of items** — that is fine, but every run compares all of them. Split the
+page into several watches if you only care about parts of it.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+python -m pytest
+python -m ruff check .
+```
+
+Design notes worth reading before changing behaviour:
+
+- [`GLOSSARY.md`](./GLOSSARY.md) — the vocabulary (site, watch, item, snapshot, change, baseline,
+  feed).
+- [`docs/adr/`](./docs/adr) — why items are tracked individually, why snapshots and feeds are
+  committed, and why there is no headless browser.
+
+## License
+
+MIT, see [LICENSE](./LICENSE).

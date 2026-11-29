@@ -1,0 +1,50 @@
+{
+  "consecutive_failures": 0,
+  "slug": "mtg-news",
+  "status": "ok",
+  "version": 1,
+  "watches": {
+    "archive": {
+      "/en/news/announcements/everything-new-for-competitive-play-in-2027": {
+        "hash": "5c84ae9e16744456545d660c4fc7f89a87855640c8c847909a9bcf4dbc4d308b",
+        "link": "https://magic.wizards.com/en/news/announcements/everything-new-for-competitive-play-in-2027",
+        "title": "Everything New for Competitive Play in 2027"
+      },
+      "/en/news/announcements/secret-lair-my-arrakis-my-superdrop": {
+        "hash": "f1615c1019a421a60b3e6d554c88b12e7e5f625f26262360f2abe77e7df5d934",
+        "link": "https://magic.wizards.com/en/news/announcements/secret-lair-my-arrakis-my-superdrop",
+        "title": "Secret Lair: My Arrakis, My Superdrop"
+      },
+      "/en/news/feature/magic-rules-blog-mana-abilities": {
+        "hash": "f072db3c2df771026bd55000a4902a37d332f90215fed7989b480e0827e6110d",
+        "link": "https://magic.wizards.com/en/news/feature/magic-rules-blog-mana-abilities",
+        "title": "Magic Rules Blog: Mana Abilities"
+      },
+      "/en/news/making-magic/design-files-fifth-dawn-part-3": {
+        "hash": "696ab12e54d5c18d5a09fb801fa2a42a49f611a076476abb3f867b55011bf243",
+        "link": "https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-3",
+        "title": "Design Files: Fifth Dawn, Part 3"
+      },
+      "/en/news/making-magic/design-files-fifth-dawn-part-4": {
+        "hash": "d52d08ec5abf8ae5da6c2f3f26e3dbc1a79e2d2c8a581b87f5b4eb4bccd48ee5",
+        "link": "https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-4",
+        "title": "Design Files: Fifth Dawn, Part 4"
+      },
+      "/en/news/mtg-arena/announcements-november-16-2026": {
+        "hash": "70b6779228c09d95b35711470e0d82398191572e920d2256f467a4d2ba6f0584",
+        "link": "https://magic.wizards.com/en/news/mtg-arena/announcements-november-16-2026",
+        "title": "MTG Arena Announcements – November 16, 2026"
+      },
+      "/en/news/mtg-arena/announcements-november-23-2026": {
+        "hash": "3adfe4f8551cde2c4c8f9b161da11e957ebe3f3cb7b0bbf67737332d47be081b",
+        "link": "https://magic.wizards.com/en/news/mtg-arena/announcements-november-23-2026",
+        "title": "MTG Arena Announcements – November 23, 2026"
+      },
+      "/en/news/mtg-arena/arena-direct": {
+        "hash": "0c28094ff311a326638ddae26b2ebbf304c0db4862270519b855f8102f663ca6",
+        "link": "https://magic.wizards.com/en/news/mtg-arena/arena-direct",
+        "title": "Arena Direct for Magic: The Gathering® | Star Trek™, December 4–13"
+      }
+    }
+  }
+}

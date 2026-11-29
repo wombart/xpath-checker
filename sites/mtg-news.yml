@@ -1,0 +1,13 @@
+# The file name ("mtg-news") is this site's stable identity: it names the state file
+# and the published feed (docs/feeds/mtg-news.xml). Renaming the file resets history.
+name: "Magic: The Gathering - News Archive"
+url: https://magic.wizards.com/en/news/archive
+
+watches:
+  archive:
+    xpath: //article
+    # Relative to each matched element; must stay stable across runs.
+    id_xpath: .//h3/ancestor::a/@href
+    title_xpath: .//h3//text()
+    link_xpath: .//h3/ancestor::a/@href
+    compare: [text]

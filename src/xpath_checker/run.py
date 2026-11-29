@@ -1,0 +1,218 @@
+"""Orchestrating a complete check run."""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import urlparse
+
+from . import config, diff, extract, feed, fetch, index, notify, state
+
+POLITENESS_DELAY_SECONDS = 1.0
+PAGES_URL_ENV = "FEED_INDEX_URL"
+
+Sleep = Callable[[float], None]
+
+
+@dataclass
+class SiteResult:
+    slug: str
+    name: str
+    status: str = "ok"
+    error: str | None = None
+    transition: str | None = None
+    changes: list[diff.Change] = field(default_factory=list)
+    reportable: list[diff.Change] = field(default_factory=list)
+    seeded: int = 0
+
+    def counts(self) -> dict[str, int]:
+        counts = {"added": 0, "removed": 0, "modified": 0}
+        for change in self.changes:
+            counts[change.type] += 1
+        return counts
+
+
+def run(
+    *,
+    sites_dir: Path,
+    state_dir: Path,
+    docs_dir: Path,
+    only: Iterable[str] = (),
+    dry_run: bool = False,
+    notifications: bool = True,
+    sleep: Sleep = time.sleep,
+) -> int:
+    """Check every configured site and return the process exit code."""
+    if not sites_dir.is_dir():
+        print(f"error: sites directory '{sites_dir}' not found", file=sys.stderr)
+        return 2
+
+    sites, config_errors = config.load_sites(sites_dir)
+    wanted = set(only)
+    if wanted:
+        sites = [site for site in sites if site.slug in wanted]
+        config_errors = [item for item in config_errors if item[0] in wanted]
+    if not sites and not config_errors:
+        print(f"error: no site configuration found in '{sites_dir}'", file=sys.stderr)
+        return 2
+
+    now = datetime.now(UTC)
+    results = [
+        _record_failure(slug, slug, state_dir, str(error), dry_run=dry_run)
+        for slug, error in config_errors
+    ]
+
+    for position, site in enumerate(sites):
+        if position and not dry_run:
+            sleep(POLITENESS_DELAY_SECONDS)
+        results.append(
+            _check_site(site, state_dir=state_dir, docs_dir=docs_dir, now=now, dry_run=dry_run)
+        )
+
+    if not dry_run:
+        index.write(docs_dir)
+
+    failures = 0
+    for result in results:
+        failures += result.status == "error"
+        _print_result(result, dry_run=dry_run)
+
+    if notifications:
+        _notify(results, dry_run=dry_run)
+
+    return 1 if failures else 0
+
+
+def _check_site(
+    site: config.Site, *, state_dir: Path, docs_dir: Path, now: datetime, dry_run: bool
+) -> SiteResult:
+    state_path = state_dir / f"{site.slug}.json"
+    try:
+        previous = state.load_state(state_path)
+    except state.StateError as exc:
+        return _record_failure(site.slug, site.name, state_dir, str(exc), dry_run=dry_run)
+
+    try:
+        _, html_text = fetch.fetch_site(site)
+        tree = extract.parse_document(html_text)
+        snapshots: dict[str, list[extract.Item]] = {}
+        for watch in site.watches.values():
+            items, warnings = extract.extract_items(tree, watch, site)
+            for warning in warnings:
+                print(f"warning: {site.slug}: {warning}", file=sys.stderr)
+            snapshots[watch.name] = items
+    except (fetch.FetchError, extract.ExtractError) as exc:
+        return _record_failure(site.slug, site.name, state_dir, str(exc), dry_run=dry_run)
+
+    result = SiteResult(slug=site.slug, name=site.name)
+    entries: list[feed.FeedEntry] = []
+    for watch in site.watches.values():
+        stored = previous.items(watch.name) if previous is not None else None
+        items = snapshots[watch.name]
+        if stored is None:
+            result.seeded += len(items)
+            entries.extend(
+                feed.entry_for_baseline(site.slug, watch.name, item, now) for item in items
+            )
+            continue
+        changes = diff.diff_watch(watch, stored, items)
+        result.changes.extend(changes)
+        result.reportable.extend(change for change in changes if diff.is_reportable(watch, change))
+        entries.extend(feed.entry_for_change(site.slug, change, now) for change in changes)
+
+    if previous is not None and previous.status == "error":
+        result.transition = "recovered"
+
+    fresh = state.SiteState(
+        slug=site.slug,
+        status="ok",
+        consecutive_failures=0,
+        watches={
+            name: {item.id: item.as_state() for item in items} for name, items in snapshots.items()
+        },
+    )
+
+    if dry_run:
+        return result
+
+    state.save_state(state_path, fresh)
+    try:
+        feed.publish(docs_dir / "feeds" / f"{site.slug}.xml", site, entries, generated_at=now)
+    except feed.FeedError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        result.status = "error"
+        result.error = str(exc)
+        result.transition = result.transition or "failed"
+    return result
+
+
+def _record_failure(
+    slug: str, name: str, state_dir: Path, message: str, *, dry_run: bool
+) -> SiteResult:
+    state_path = state_dir / f"{slug}.json"
+    try:
+        previous = state.load_state(state_path)
+    except state.StateError:
+        previous = None
+
+    transition = "failed" if previous is None or previous.status != "error" else None
+    if transition and not dry_run and config.SLUG_RE.match(slug):
+        current = previous or state.SiteState(slug=slug)
+        current.status = "error"
+        current.consecutive_failures += 1
+        state.save_state(state_path, current)
+
+    return SiteResult(slug=slug, name=name, status="error", error=message, transition=transition)
+
+
+def _print_result(result: SiteResult, *, dry_run: bool) -> None:
+    prefix = "[dry-run] " if dry_run else ""
+    if result.status == "error":
+        print(f"{prefix}{result.slug}: FAILED - {result.error}", file=sys.stderr)
+        return
+
+    counts = result.counts()
+    detail = ", ".join(f"{value} {kind}" for kind, value in counts.items() if value)
+    if result.seeded:
+        baseline = f"{result.seeded} item(s) seeded as baseline"
+        detail = f"{detail}, {baseline}" if detail else baseline
+    print(f"{prefix}{result.slug}: {detail or 'no changes'}")
+    for change in result.changes:
+        print(f"  {change.type[0].upper()} {change.watch}: {change.title}")
+
+
+def _notify(results: list[SiteResult], *, dry_run: bool) -> None:
+    changes = [
+        notify.SiteChange(site=result.name, watch=change.watch, change=change)
+        for result in results
+        for change in result.reportable
+    ]
+    errors = [
+        f"{result.name}: {result.error}"
+        for result in results
+        if result.status == "error" and result.transition == "failed"
+    ]
+    recoveries = [result.name for result in results if result.transition == "recovered"]
+    pages_url = _pages_url()
+
+    composed = notify.compose(changes=changes, errors=errors, recoveries=recoveries)
+    if composed is None:
+        return
+    title, message = composed
+    if dry_run:
+        print(f"[dry-run] would send Pushover message '{title}':")
+        print(message)
+        return
+    notify.notify_from_env(title, message, pages_url)
+
+
+def _pages_url() -> str | None:
+    value = os.environ.get(PAGES_URL_ENV, "").strip()
+    if not value or urlparse(value).scheme not in {"http", "https"}:
+        return None
+    return value

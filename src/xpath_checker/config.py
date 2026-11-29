@@ -1,0 +1,215 @@
+"""Loading and validating per-site configuration files."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import yaml
+from lxml import etree
+
+from . import PROJECT_URL, __version__
+
+DEFAULT_TIMEOUT = 30.0
+DEFAULT_COMPARE = ("text",)
+COMPARE_MODES = frozenset({"text", "links"})
+
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+TOP_LEVEL_KEYS = frozenset({"name", "url", "timeout", "headers", "watches"})
+WATCH_KEYS = frozenset(
+    {
+        "xpath",
+        "id_xpath",
+        "title_xpath",
+        "link_xpath",
+        "compare",
+        "ignore_removals",
+        "notify_removals",
+    }
+)
+
+
+class ConfigError(Exception):
+    """Raised when a site configuration is missing or invalid."""
+
+
+@dataclass(frozen=True)
+class Watch:
+    """A single XPath expression whose matched elements are tracked as items."""
+
+    name: str
+    xpath: str
+    id_xpath: str | None = None
+    title_xpath: str | None = None
+    link_xpath: str | None = None
+    compare: frozenset[str] = field(default_factory=lambda: frozenset(DEFAULT_COMPARE))
+    ignore_removals: bool = False
+    notify_removals: bool = False
+
+
+@dataclass(frozen=True)
+class Site:
+    """One monitored web page, identified by the slug derived from its file name."""
+
+    slug: str
+    name: str
+    url: str
+    watches: Mapping[str, Watch]
+    timeout: float = DEFAULT_TIMEOUT
+    headers: Mapping[str, str] = field(default_factory=dict)
+    source: Path | None = None
+
+    @property
+    def request_headers(self) -> dict[str, str]:
+        headers = {
+            "User-Agent": f"xpath-checker/{__version__} (+{PROJECT_URL})",
+            "Accept": "text/html,application/xhtml+xml",
+        }
+        headers.update(self.headers)
+        return headers
+
+    @property
+    def index_url(self) -> str:
+        return self.url
+
+
+def load_site(path: Path) -> Site:
+    """Load and validate a single site configuration file."""
+    slug = path.stem
+    if not SLUG_RE.match(slug):
+        raise ConfigError(
+            f"{path.name}: file name must be a slug of lowercase letters, digits and dashes"
+        )
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"{path.name}: invalid YAML: {exc}") from exc
+    except OSError as exc:
+        raise ConfigError(f"{path.name}: cannot read file: {exc}") from exc
+
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path.name}: expected a mapping at the top level")
+
+    where = path.name
+    _reject_unknown(raw, TOP_LEVEL_KEYS, where)
+
+    url = raw.get("url")
+    if not isinstance(url, str) or urlparse(url).scheme not in {"http", "https"}:
+        raise ConfigError(f"{where}: 'url' must be an absolute http(s) URL")
+
+    name = raw.get("name", slug)
+    if not isinstance(name, str) or not name.strip():
+        raise ConfigError(f"{where}: 'name' must be a non-empty string")
+
+    timeout = raw.get("timeout", DEFAULT_TIMEOUT)
+    if isinstance(timeout, bool) or not isinstance(timeout, int | float) or timeout <= 0:
+        raise ConfigError(f"{where}: 'timeout' must be a positive number of seconds")
+
+    headers = raw.get("headers", {})
+    if not isinstance(headers, dict):
+        raise ConfigError(f"{where}: 'headers' must be a mapping of header names to values")
+    for key, value in headers.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise ConfigError(f"{where}: header {key!r} must map a string to a string")
+
+    raw_watches = raw.get("watches")
+    if not isinstance(raw_watches, dict) or not raw_watches:
+        raise ConfigError(f"{where}: 'watches' must be a non-empty mapping")
+
+    watches: dict[str, Watch] = {}
+    for watch_name, spec in raw_watches.items():
+        if not isinstance(watch_name, str) or not SLUG_RE.match(watch_name):
+            raise ConfigError(
+                f"{where}: watch name {watch_name!r} must be a slug of lowercase letters, "
+                "digits and dashes"
+            )
+        watches[watch_name] = _parse_watch(watch_name, spec, f"{where}: watch '{watch_name}'")
+
+    return Site(
+        slug=slug,
+        name=name,
+        url=url,
+        watches=watches,
+        timeout=float(timeout),
+        headers=dict(headers),
+        source=path,
+    )
+
+
+def load_sites(sites_dir: Path) -> tuple[list[Site], list[tuple[str, ConfigError]]]:
+    """Load every `*.yml` in `sites_dir`, keeping per-file failures separate."""
+    sites: list[Site] = []
+    errors: list[tuple[str, ConfigError]] = []
+    for path in sorted(sites_dir.glob("*.yml")):
+        try:
+            sites.append(load_site(path))
+        except ConfigError as exc:
+            errors.append((path.stem, exc))
+    return sites, errors
+
+
+def _parse_watch(name: str, spec: Any, where: str) -> Watch:
+    if not isinstance(spec, dict):
+        raise ConfigError(f"{where}: expected a mapping")
+    _reject_unknown(spec, WATCH_KEYS, where)
+
+    xpath = _compile_xpath(spec.get("xpath"), f"{where}: 'xpath'")
+    id_xpath = _optional_xpath(spec, "id_xpath", where)
+    title_xpath = _optional_xpath(spec, "title_xpath", where)
+    link_xpath = _optional_xpath(spec, "link_xpath", where)
+
+    compare = spec.get("compare", list(DEFAULT_COMPARE))
+    if isinstance(compare, str):
+        compare = [compare]
+    if not isinstance(compare, list) or not compare:
+        raise ConfigError(f"{where}: 'compare' must be a non-empty list")
+    unknown = sorted(set(compare) - COMPARE_MODES)
+    if unknown:
+        raise ConfigError(
+            f"{where}: unknown compare mode(s) {unknown}; allowed: {sorted(COMPARE_MODES)}"
+        )
+
+    return Watch(
+        name=name,
+        xpath=xpath,
+        id_xpath=id_xpath,
+        title_xpath=title_xpath,
+        link_xpath=link_xpath,
+        compare=frozenset(compare),
+        ignore_removals=_flag(spec, "ignore_removals", where),
+        notify_removals=_flag(spec, "notify_removals", where),
+    )
+
+
+def _compile_xpath(expr: Any, where: str) -> str:
+    if not isinstance(expr, str) or not expr.strip():
+        raise ConfigError(f"{where}: must be a non-empty XPath expression")
+    try:
+        etree.XPath(expr)
+    except etree.XPathSyntaxError as exc:
+        raise ConfigError(f"{where}: invalid XPath: {exc}") from exc
+    return expr
+
+
+def _optional_xpath(spec: Mapping[str, Any], key: str, where: str) -> str | None:
+    if key not in spec:
+        return None
+    return _compile_xpath(spec[key], f"{where}: '{key}'")
+
+
+def _flag(spec: Mapping[str, Any], key: str, where: str) -> bool:
+    value = spec.get(key, False)
+    if not isinstance(value, bool):
+        raise ConfigError(f"{where}: '{key}' must be true or false")
+    return value
+
+
+def _reject_unknown(mapping: Mapping[str, Any], allowed: frozenset[str], where: str) -> None:
+    unknown = sorted(str(key) for key in mapping if key not in allowed)
+    if unknown:
+        raise ConfigError(f"{where}: unknown key(s) {unknown}; allowed: {sorted(allowed)}")
