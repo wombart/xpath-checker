@@ -1,7 +1,7 @@
 {
-  "consecutive_failures": 0,
+  "consecutive_failures": 1,
   "slug": "pentling-aktuelles",
-  "status": "ok",
+  "status": "error",
   "version": 1,
   "watches": {
     "articles": {
