@@ -1,0 +1,14 @@
+name: "Gemeinde Pentling - Aktuelles"
+url: https://www.pentling.de/aktuelles/
+
+watches:
+  articles:
+    # One item per article card. The class is matched as a whole token, because
+    # "vcex-post-type-entry" is also a prefix of nested -inner/-details/-title
+    # classes and a plain contains() would match them as well.
+    xpath: //div[contains(concat(' ', normalize-space(@class), ' '), ' vcex-post-type-entry ')]
+    # The permalink is the identity: two different articles can share a title.
+    id_xpath: .//h4/a/@href
+    title_xpath: .//h4/a//text()
+    link_xpath: .//h4/a/@href
+    compare: [text]

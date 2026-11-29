@@ -189,6 +189,21 @@ watches:
       - .//*[contains(@class,'mtg-countdown')]
 ```
 
+[`sites/pentling-aktuelles.yml`](./sites/pentling-aktuelles.yml) watches a municipal news list. Two
+things worth copying here: the permalink is the item identity, because two articles may share a
+title, and the class is matched as a whole token, because `vcex-post-type-entry` is also a prefix of
+nested `-inner`/`-details`/`-title` classes that a plain `contains()` would match too:
+
+```yaml
+watches:
+  articles:
+    xpath: //div[contains(concat(' ', normalize-space(@class), ' '), ' vcex-post-type-entry ')]
+    id_xpath: .//h4/a/@href
+    title_xpath: .//h4/a//text()
+    link_xpath: .//h4/a/@href
+    compare: [text]
+```
+
 ## GitHub Actions setup
 
 The workflow lives in [`.github/workflows/check.yml`](./.github/workflows/check.yml) and runs hourly.
