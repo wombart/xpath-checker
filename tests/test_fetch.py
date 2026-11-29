@@ -139,6 +139,14 @@ def test_unparseable_retry_after_falls_back_to_backoff() -> None:
     assert waits == [1.0]
 
 
+def test_error_names_the_responding_server() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, headers={"server": "myracloud"})
+
+    with pytest.raises(FetchError, match="HTTP 503 from myracloud"):
+        fetch_site(SITE, client=_client(handler), sleep=lambda _seconds: None)
+
+
 def test_follows_redirects() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/news":

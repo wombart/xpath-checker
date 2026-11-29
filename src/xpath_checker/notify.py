@@ -110,6 +110,7 @@ def notify_from_env(title: str, message: str, url: str | None) -> bool:
     except NotifyError as exc:
         print(f"warning: Pushover notification failed: {exc}", file=sys.stderr)
         return False
+    print(f"notice: sent Pushover summary: {title}", file=sys.stderr)
     return True
 
 

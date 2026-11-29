@@ -120,6 +120,18 @@ def test_notify_from_env_skips_without_secrets(
     assert "skipping Pushover notification" in capsys.readouterr().err
 
 
+def test_notify_from_env_logs_successful_delivery(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("PUSHOVER_TOKEN", "token")
+    monkeypatch.setenv("PUSHOVER_USER", "user")
+    monkeypatch.setattr("xpath_checker.notify.httpx.post", lambda *args, **kwargs: _response(200))
+
+    assert notify_from_env("Title", "Message", None) is True
+
+    assert "sent Pushover summary: Title" in capsys.readouterr().err
+
+
 @dataclass
 class _Response:
     status_code: int

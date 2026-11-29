@@ -83,6 +83,12 @@ def _retry_after(response: httpx.Response) -> float | None:
     return min(max(seconds, 0.0), MAX_RETRY_AFTER_SECONDS)
 
 
+def _server_hint(response: httpx.Response) -> str:
+    """Name the server that answered, which usually identifies the WAF in front."""
+    server = response.headers.get("server", "").strip()
+    return f" from {server}" if server else ""
+
+
 def _fetch_with_retries(http: httpx.Client, site: Site, sleep: Sleep) -> tuple[str, str]:
     last_error = "unknown error"
     for attempt in range(RETRIES + 1):
@@ -99,7 +105,7 @@ def _fetch_with_retries(http: httpx.Client, site: Site, sleep: Sleep) -> tuple[s
         else:
             if response.status_code < 400:
                 return str(response.url), decode_body(response.content, response.charset_encoding)
-            last_error = f"HTTP {response.status_code}"
+            last_error = f"HTTP {response.status_code}{_server_hint(response)}"
             if response.status_code < 500 and response.status_code != 429:
                 raise FetchError(f"{site.url}: {last_error}")
             retry_after = _retry_after(response)

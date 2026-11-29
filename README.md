@@ -400,8 +400,11 @@ a different identifier (new URL scheme, cache-busting ids). To restart cleanly, 
 starts from a fresh baseline.
 
 **`HTTP 429` or repeated `HTTP 5xx`** — the site is rate-limiting or unavailable. The tool waits for
-`Retry-After` when the server sends it, retries twice, and only then fails the site. If that happens
-regularly, lower the schedule frequency or narrow the watch.
+`Retry-After` when the server sends it, retries twice, and only then fails the site. The error names
+the responding server (`HTTP 503 from myracloud`), which usually identifies a WAF/CDN in front of the
+page — in that case the block is aimed at the runner's IP range, not at the request. If that happens
+regularly, lower the schedule frequency, watch an official feed of the site, or run the tool on a
+runner that is not blocked.
 
 **Nothing arrives on my phone** — check `PUSHOVER_TOKEN`/`PUSHOVER_USER`, check that the change was
 *reportable* (removals are not by default), and look at the run log for the
