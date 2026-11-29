@@ -78,6 +78,7 @@ watches:                               # required, at least one
     id_xpath: .//h2/a/@href            # optional, item identity
     title_xpath: .//h2//text()         # optional, feed entry title
     link_xpath: .//h2/a/@href          # optional, feed entry link
+    exclude_xpath: [.//time]           # optional, subtrees to ignore
     compare: [text]                    # optional, "text" and/or "links"
     ignore_removals: false             # optional, default false
     notify_removals: false             # optional, default false
@@ -96,6 +97,7 @@ watches:                               # required, at least one
 | `id_xpath`             | no       | —        | Relative XPath whose value identifies an item across runs (e.g. `@href`)            |
 | `title_xpath`          | no       | —        | Relative XPath for the feed entry title                                             |
 | `link_xpath`           | no       | —        | Relative XPath for the feed entry link; resolved against `url`                      |
+| `exclude_xpath`        | no       | `[]`     | One XPath or a list of XPaths whose subtrees are ignored when comparing content     |
 | `compare`              | no       | `[text]` | `text` compares normalized text, `links` also compares descendant `href` values     |
 | `ignore_removals`      | no       | `false`  | Drop removals entirely: no feed entry, no snapshot entry, no notification           |
 | `notify_removals`      | no       | `false`  | Include removals in the Pushover summary (they always appear in the feed)           |
@@ -126,6 +128,26 @@ hash and a warning is printed — the tool never silently merges two different i
 - Text is compared after Unicode NFC normalization and whitespace collapsing, so reformatting the
   HTML does not count.
 
+### Ignoring volatile parts
+
+Countdown timers, view counters, "last seen 3 minutes ago" labels and rotating banners change on
+every request without telling you anything. Name their subtrees in `exclude_xpath` and they are cut
+out before the content hash is computed — for text **and** for `compare: [links]`:
+
+```yaml
+watches:
+  roadmap:
+    xpath: //*[contains(@class,'edition-row')]
+    id_xpath: .//img/@alt
+    compare: [text]
+    exclude_xpath:
+      - .//*[contains(@class,'countdown')]
+      - .//*[contains(@class,'stock-counter')]
+```
+
+The expressions are evaluated relative to each item, and only affect comparison — identity
+(`id_xpath`) and the published title/link still see the whole element.
+
 ### Pagination caveat
 
 If a watch selects the entries of a paginated list, new entries push old ones off the page. Those
@@ -133,7 +155,7 @@ old entries are genuinely gone from the watched page and will be reported as **r
 are therefore not pushed by default; if the feed gets noisy, either watch a smaller scope (one
 section, one page) or set `ignore_removals: true`.
 
-### A real example
+### Real examples
 
 [`sites/mtg-news.yml`](./sites/mtg-news.yml) watches the Magic: The Gathering news archive:
 
@@ -145,6 +167,23 @@ watches:
     title_xpath: .//h3//text()
     link_xpath: .//h3/ancestor::a/@href
     compare: [text]
+```
+
+[`sites/games-island.yml`](./sites/games-island.yml) watches the MTG release roadmap. Each edition
+row is an item, identified by its name, and the countdown widget inside every row is excluded so a
+ticking timer never looks like a change:
+
+```yaml
+watches:
+  roadmap:
+    xpath: //*[contains(@class,'mtg-edition-row')]
+    id_xpath: .//img/@alt
+    title_xpath: .//img/@alt
+    link_xpath: .//img/ancestor::a/@href
+    compare: [text]
+    exclude_xpath:
+      - .//*[contains(@class,'mtg-timer-badge')]
+      - .//*[contains(@class,'mtg-countdown')]
 ```
 
 ## GitHub Actions setup

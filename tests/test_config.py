@@ -49,6 +49,8 @@ watches:
     id_xpath: .//a/@href
     title_xpath: .//h2//text()
     link_xpath: .//a/@href
+    exclude_xpath:
+      - .//*[contains(@class,'timer')]
     compare: [text, links]
     ignore_removals: true
     notify_removals: false
@@ -61,6 +63,7 @@ watches:
     assert site.timeout == 5.0
     assert site.request_headers["Accept-Language"] == "de"
     assert watch.compare == frozenset({"text", "links"})
+    assert watch.exclude_xpath == (".//*[contains(@class,'timer')]",)
     assert watch.ignore_removals is True
 
 
@@ -74,6 +77,8 @@ watches:
         ("unknown compare mode(s)", VALID + "    compare: [html]\n"),
         ("must be true or false", VALID + "    ignore_removals: maybe\n"),
         ("unknown key(s) ['selctor']", VALID + "    selctor: //p\n"),
+        ("invalid XPath", VALID + "    exclude_xpath: ['//a[' ]\n"),
+        ("must be a string or a list", VALID + "    exclude_xpath:\n      nested: true\n"),
         ("watch name", VALID.replace("  main:", "  Main:")),
     ],
 )

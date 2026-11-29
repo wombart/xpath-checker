@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import re
 import unicodedata
@@ -91,12 +92,27 @@ def extract_items(tree: etree._Element, watch: Watch, site: Site) -> tuple[list[
 
 
 def _content_hash(element: etree._Element, watch: Watch) -> str:
+    content = _without_excluded(element, watch)
     parts: list[str] = []
     if "text" in watch.compare:
-        parts.append(normalize(" ".join(element.itertext())))
+        parts.append(normalize(" ".join(content.itertext())))
     if "links" in watch.compare:
-        parts.extend(normalize(href) for href in element.xpath(".//a/@href"))
+        parts.extend(normalize(href) for href in content.xpath(".//a/@href"))
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+
+def _without_excluded(element: etree._Element, watch: Watch) -> etree._Element:
+    """A copy of the item without the subtrees named by `exclude_xpath`."""
+    if not watch.exclude_xpath:
+        return element
+    content = copy.deepcopy(element)
+    for expression in watch.exclude_xpath:
+        for node in content.xpath(expression):
+            if isinstance(node, etree._Element) and node is not content:
+                parent = node.getparent()
+                if parent is not None:
+                    parent.remove(node)
+    return content
 
 
 def _first_string(element: etree._Element, xpath: str | None) -> str:

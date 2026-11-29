@@ -1,0 +1,105 @@
+{
+  "consecutive_failures": 0,
+  "slug": "games-island",
+  "status": "ok",
+  "version": 1,
+  "watches": {
+    "roadmap": {
+      "Aetherdrift": {
+        "hash": "d81b856bf93a83778ca7973f5714219257473810968148fc8261acdf37563952",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Aetherdrift",
+        "title": "Aetherdrift"
+      },
+      "Edge of Eternities": {
+        "hash": "384a6304958d1ba866dc3e5f957eb5ba3f1249fa673d18afabf662f92d4ed7e8",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Am-Rande-der-Ewigkeiten",
+        "title": "Edge of Eternities"
+      },
+      "Foundations": {
+        "hash": "22e57fdf4485f4127dec59552b6c976f5e61b2745f17dcfcea7f3ba26133874b",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Grundstein",
+        "title": "Foundations"
+      },
+      "Innistrad Remastered": {
+        "hash": "4c763f56807675a924fd3eab262c6355c6fad2a7b5415187823a70e06649a43e",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Innistrad-Remastered",
+        "title": "Innistrad Remastered"
+      },
+      "Kamigawa: Invasion der Titanen": {
+        "hash": "d4451a884be342b258806ee5ec3a9ed8810e0120794f61903681e88ab7d87cb1",
+        "link": "",
+        "title": "Kamigawa: Invasion der Titanen"
+      },
+      "Lorwyn Eclipsed": {
+        "hash": "14d84f135a876ceedba94e2d1da2f4faa9f11ddd1c2030ea772b1a242eb4afd8",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Lorwyns-Finsternis",
+        "title": "Lorwyn Eclipsed"
+      },
+      "Marvel Super Heroes": {
+        "hash": "7696ca7d3152e723fb6d755cd3c61e0af812d2f293280d334ddb840b3dc7a525",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Marvel-Super-Heroes",
+        "title": "Marvel Super Heroes"
+      },
+      "Marvel: Darkhold Destiny": {
+        "hash": "6978ad5c1970ccb21f80af714f60b1eb9a37883a9e355f375becc640c1b66f1d",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Marvel-Darkhold-Destiny",
+        "title": "Marvel: Darkhold Destiny"
+      },
+      "Nauctis: Das versunkene Reich": {
+        "hash": "31bc553e2af960a580ad76f993810654be43ce36ace064de191e0009b838444f",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Nauctis-Das-versunkene-Reich",
+        "title": "Nauctis: Das versunkene Reich"
+      },
+      "Reality Fracture": {
+        "hash": "daecf14fb054f49bf50b2a935e275c745e32bb48c85941d69bbbabfef5818630",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Zersplitterte-Realitaet",
+        "title": "Reality Fracture"
+      },
+      "Secrets of Strixhaven": {
+        "hash": "4f2ee5d6dc890c71e683ee014f8509a0db724f053653fd5a055bd014ffc929a3",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Geheimnisse-von-Strixhaven",
+        "title": "Secrets of Strixhaven"
+      },
+      "Star Trek™": {
+        "hash": "c27462280df97b55a68ac82a5a14413ca215c5d203ff3d85565e360b283f4e26",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Star-Trek",
+        "title": "Star Trek™"
+      },
+      "Tarkir Dragonstorm": {
+        "hash": "1b723c06a0d9efb75ba40e1873253adaa73528f53d13045b05e3cdced37a3e84",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Tarkir-Drachensturm",
+        "title": "Tarkir Dragonstorm"
+      },
+      "Teenage Mutant Ninja Turtles": {
+        "hash": "99c150afd04047b57eacec3e879785db3b21e24103dacca955ae71e3c243bbeb",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Teenage-Mutant-Ninja-Turtles",
+        "title": "Teenage Mutant Ninja Turtles"
+      },
+      "Universes Beyond: Avatar the Last Airbender": {
+        "hash": "c3322f5d49d0e087b872fa17975a9befca9a4bf488e40ccd18cef7bc76cd2631",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Avatar-Der-Herr-der-Elemente",
+        "title": "Universes Beyond: Avatar the Last Airbender"
+      },
+      "Universes Beyond: Final Fantasy": {
+        "hash": "a88ae62a91ee11156918c78f5521b94d42d56b55d6ddd552c3ff5500d11d1a9e",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Final-Fantasy",
+        "title": "Universes Beyond: Final Fantasy"
+      },
+      "Universes Beyond: Spiderman": {
+        "hash": "fb097350bb96bf850e60e7b914e34e5981ba267482b51d59344f2ce7847dd7c6",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Marvels-Spider-Man",
+        "title": "Universes Beyond: Spiderman"
+      },
+      "ZHALFIR": {
+        "hash": "131bab79f8c9549012f20942f1f064c34b4a31c98f634e8b4af699fc90017c64",
+        "link": "",
+        "title": "ZHALFIR"
+      },
+      "the Hobbit™": {
+        "hash": "5e9b919803c30511d0e42aa34a78e74098fd6bb696059fbfa19995e38c05c29a",
+        "link": "https://games-island.eu/c/Magic-The-Gathering/e/Der-Hobbit",
+        "title": "the Hobbit™"
+      }
+    }
+  }
+}

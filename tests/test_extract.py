@@ -77,6 +77,38 @@ def test_compare_links_detects_href_changes() -> None:
     assert _items(changed, with_links)[0].hash != _items(LIST_PAGE, with_links)[0].hash
 
 
+def test_exclude_xpath_ignores_volatile_subtrees() -> None:
+    page = """
+    <html><body>
+    <article><h3>One</h3><span class="timer">00 : 00 : 01</span><p>Body</p></article>
+    </body></html>
+    """
+    watch = _watch(exclude_xpath=(".//*[contains(@class,'timer')]",))
+
+    assert (
+        _items(page, watch)[0].hash
+        == _items(page.replace("00 : 00 : 01", "12 : 34 : 56"), watch)[0].hash
+    )
+    assert (
+        _items(page, watch)[0].hash != _items(page.replace("Body", "Body changed"), watch)[0].hash
+    )
+
+
+def test_exclude_xpath_also_hides_links_of_excluded_subtrees() -> None:
+    page = """
+    <html><body>
+    <article><h3>One</h3><a class="promo" href="/promo/1">Promo</a><p>Body</p></article>
+    </body></html>
+    """
+    watch = _watch(
+        exclude_xpath=(".//*[contains(@class,'promo')]",),
+        compare=frozenset({"text", "links"}),
+    )
+    changed = page.replace("/promo/1", "/promo/2")
+
+    assert _items(page, watch)[0].hash == _items(changed, watch)[0].hash
+
+
 def test_zero_matches_is_an_error() -> None:
     with pytest.raises(ExtractError, match="matched 0 elements"):
         _items("<html><body><p>nothing here</p></body></html>", _watch())

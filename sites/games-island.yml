@@ -1,0 +1,17 @@
+name: "Games Island - MTG Roadmap"
+url: https://games-island.eu/
+
+watches:
+  roadmap:
+    # One item per edition row of the roadmap widget.
+    xpath: //*[contains(@class,'mtg-edition-row')]
+    # The image alt text is the edition name: stable across runs, and unlike the
+    # release date it survives a corrected ("verschoben") release date.
+    id_xpath: .//img/@alt
+    title_xpath: .//img/@alt
+    link_xpath: .//img/ancestor::a/@href
+    compare: [text]
+    # The countdown widget changes every second. Its text never counts as a change.
+    exclude_xpath:
+      - .//*[contains(@class,'mtg-timer-badge')]
+      - .//*[contains(@class,'mtg-countdown')]

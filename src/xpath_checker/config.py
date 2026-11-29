@@ -27,6 +27,7 @@ WATCH_KEYS = frozenset(
         "id_xpath",
         "title_xpath",
         "link_xpath",
+        "exclude_xpath",
         "compare",
         "ignore_removals",
         "notify_removals",
@@ -47,6 +48,7 @@ class Watch:
     id_xpath: str | None = None
     title_xpath: str | None = None
     link_xpath: str | None = None
+    exclude_xpath: tuple[str, ...] = ()
     compare: frozenset[str] = field(default_factory=lambda: frozenset(DEFAULT_COMPARE))
     ignore_removals: bool = False
     notify_removals: bool = False
@@ -180,6 +182,7 @@ def _parse_watch(name: str, spec: Any, where: str) -> Watch:
         id_xpath=id_xpath,
         title_xpath=title_xpath,
         link_xpath=link_xpath,
+        exclude_xpath=_exclude_xpaths(spec, where),
         compare=frozenset(compare),
         ignore_removals=_flag(spec, "ignore_removals", where),
         notify_removals=_flag(spec, "notify_removals", where),
@@ -200,6 +203,15 @@ def _optional_xpath(spec: Mapping[str, Any], key: str, where: str) -> str | None
     if key not in spec:
         return None
     return _compile_xpath(spec[key], f"{where}: '{key}'")
+
+
+def _exclude_xpaths(spec: Mapping[str, Any], where: str) -> tuple[str, ...]:
+    raw = spec.get("exclude_xpath", [])
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list):
+        raise ConfigError(f"{where}: 'exclude_xpath' must be a string or a list of strings")
+    return tuple(_compile_xpath(expr, f"{where}: 'exclude_xpath'") for expr in raw)
 
 
 def _flag(spec: Mapping[str, Any], key: str, where: str) -> bool:
