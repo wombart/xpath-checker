@@ -1,9 +1,17 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from xpath_checker.config import Site
 from xpath_checker.extract import Item
-from xpath_checker.feed import MAX_ENTRIES, load_entries, publish, read_channel
+from xpath_checker.feed import (
+    MAX_ENTRIES,
+    FeedError,
+    load_entries,
+    publish,
+    read_channel,
+)
 
 SITE = Site(slug="demo", name="Demo", url="https://example.com/news", watches={})
 
@@ -65,3 +73,11 @@ def test_last_build_date_tracks_newest_entry(tmp_path: Path) -> None:
     rendered = path.read_text(encoding="utf-8")
 
     assert "Fri, 02 Jan 2026 03:04:05 +0000" in rendered
+
+
+def test_corrupt_feed_is_rejected_instead_of_silently_dropped(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    path.write_text("<rss><channel>", encoding="utf-8")
+
+    with pytest.raises(FeedError, match="cannot read feed"):
+        load_entries(path)

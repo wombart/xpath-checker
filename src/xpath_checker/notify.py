@@ -16,6 +16,7 @@ MAX_MESSAGE_CHARS = 1024
 MAX_TITLE_CHARS = 250
 MAX_URL_CHARS = 512
 MAX_ITEMS_PER_WATCH = 3
+PAGES_URL_ENV = "FEED_INDEX_URL"
 
 MARKERS = {"added": "+", "removed": "-", "modified": "~"}
 
@@ -78,6 +79,14 @@ def compose(
         kept.append((footer, 0))
 
     return title, "\n".join(text for text, _represented in kept)
+
+
+def pages_url_from_env() -> str | None:
+    """The Pages landing page to attach to messages, when configured."""
+    value = os.environ.get(PAGES_URL_ENV, "").strip()
+    if not value or not _is_web_url(value):
+        return None
+    return value
 
 
 def notify_from_env(title: str, message: str, url: str | None) -> bool:

@@ -1,0 +1,51 @@
+name: pushover-test
+
+# Manually triggered smoke test for the Pushover integration. It sends exactly
+# one message through the same code path a real run uses, and fails the job when
+# the credentials are missing or Pushover rejects the message.
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Message title
+        type: string
+        default: xpath-checker test
+      message:
+        description: Message body (leave empty for a timestamped default)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install xpath-checker
+        run: pip install .
+
+      - name: Send test notification
+        env:
+          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
+          FEED_INDEX_URL: ${{ vars.FEED_INDEX_URL }}
+          MESSAGE_TITLE: ${{ inputs.title }}
+          MESSAGE_BODY: ${{ inputs.message }}
+        run: |
+          args=()
+          if [ -n "$MESSAGE_TITLE" ]; then
+            args+=(--title "$MESSAGE_TITLE")
+          fi
+          if [ -n "$MESSAGE_BODY" ]; then
+            args+=(--message "$MESSAGE_BODY")
+          fi
+          xpath-checker notify-test "${args[@]}"

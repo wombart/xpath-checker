@@ -1,5 +1,8 @@
 # xpath-checker
 
+[![check](https://github.com/wombart/xpath-checker/actions/workflows/check.yml/badge.svg)](https://github.com/wombart/xpath-checker/actions/workflows/check.yml)
+[![pages build and deployment](https://github.com/wombart/xpath-checker/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/wombart/xpath-checker/actions/workflows/pages/pages-build-deployment)
+
 Watch elements of web pages for changes. Define an XPath per page, let a scheduled GitHub Action
 run the checks, get a Pushover notification when something changed, and publish an RSS feed per
 page on GitHub Pages.
@@ -230,6 +233,21 @@ Notification behaviour:
 - Pushover's free tier allows 10,000 messages per month for your account, far more than one message
   per hour.
 
+### Testing the notification path
+
+`.github/workflows/pushover-test.yml` is a manually triggered workflow that sends exactly one
+message through the same code the scheduled run uses:
+
+*Actions → **pushover-test** → Run workflow* — optionally with a custom title and body. The job
+fails when the secrets are missing or Pushover rejects the message, so a red run means the setup is
+broken and a green run means a message reached your phone.
+
+The same check works locally:
+
+```bash
+PUSHOVER_TOKEN=... PUSHOVER_USER=... xpath-checker notify-test --message "hello from my laptop"
+```
+
 ## RSS feeds and GitHub Pages
 
 With Pages enabled, every site is published at:
@@ -264,12 +282,15 @@ Feed semantics:
 xpath-checker run [--sites-dir PATH] [--state-dir PATH] [--docs-dir PATH]
                   [--site SLUG ...] [--dry-run] [--no-notify]
 xpath-checker validate [--sites-dir PATH] [--fetch]
+xpath-checker notify-test [--title TEXT] [--message TEXT] [--url URL]
 xpath-checker init SLUG --url URL [--sites-dir PATH] [--force]
 ```
 
 - `run` — check all configured sites once.
 - `validate` — check the configuration files only; with `--fetch`, also fetch every page and report
   how many items each watch matches.
+- `notify-test` — send one Pushover message to verify credentials and connectivity; exits non-zero
+  when the secrets are missing or Pushover rejects the message.
 - `init` — write a commented starter configuration file.
 - `--dry-run` — fetch and diff, print the result, write nothing, notify nobody.
 - `--site` — restrict a run to specific slugs (repeatable).

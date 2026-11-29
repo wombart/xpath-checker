@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-import os
 import sys
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlparse
 
 from . import config, diff, extract, feed, fetch, index, notify, state
 
 POLITENESS_DELAY_SECONDS = 1.0
-PAGES_URL_ENV = "FEED_INDEX_URL"
 
 Sleep = Callable[[float], None]
 
@@ -57,6 +54,11 @@ def run(
     if wanted:
         sites = [site for site in sites if site.slug in wanted]
         config_errors = [item for item in config_errors if item[0] in wanted]
+        known = {site.slug for site in sites} | {slug for slug, _error in config_errors}
+        missing = sorted(wanted - known)
+        if missing:
+            print(f"error: unknown site slug(s): {', '.join(missing)}", file=sys.stderr)
+            return 2
     if not sites and not config_errors:
         print(f"error: no site configuration found in '{sites_dir}'", file=sys.stderr)
         return 2
@@ -198,7 +200,7 @@ def _notify(results: list[SiteResult], *, dry_run: bool) -> None:
         if result.status == "error" and result.transition == "failed"
     ]
     recoveries = [result.name for result in results if result.transition == "recovered"]
-    pages_url = _pages_url()
+    pages_url = notify.pages_url_from_env()
 
     composed = notify.compose(changes=changes, errors=errors, recoveries=recoveries)
     if composed is None:
@@ -209,10 +211,3 @@ def _notify(results: list[SiteResult], *, dry_run: bool) -> None:
         print(message)
         return
     notify.notify_from_env(title, message, pages_url)
-
-
-def _pages_url() -> str | None:
-    value = os.environ.get(PAGES_URL_ENV, "").strip()
-    if not value or urlparse(value).scheme not in {"http", "https"}:
-        return None
-    return value

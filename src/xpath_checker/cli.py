@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import click
 
-from . import __version__, extract, fetch
+from . import __version__, extract, fetch, notify
 from .config import load_sites
 from .run import run as run_checks
 
@@ -102,6 +104,34 @@ def validate_command(sites_dir: Path, do_fetch: bool) -> None:
 
     if failures:
         raise SystemExit(1)
+
+
+@main.command("notify-test")
+@click.option("--title", default="xpath-checker test", show_default=True)
+@click.option("--message", default=None, help="Body text; defaults to a timestamped test message.")
+@click.option("--url", default=None, help="Supplementary URL; defaults to FEED_INDEX_URL.")
+def notify_test_command(title: str, message: str | None, url: str | None) -> None:
+    """Send one Pushover message to verify credentials and connectivity."""
+    token = os.environ.get("PUSHOVER_TOKEN", "").strip()
+    user = os.environ.get("PUSHOVER_USER", "").strip()
+    if not token or not user:
+        click.echo("error: PUSHOVER_TOKEN and PUSHOVER_USER must be set", err=True)
+        raise SystemExit(1)
+
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+    body = message or f"Test notification from xpath-checker at {stamp}"
+    try:
+        notify.send(
+            token=token,
+            user=user,
+            title=title,
+            message=body,
+            url=url or notify.pages_url_from_env(),
+        )
+    except notify.NotifyError as exc:
+        click.echo(f"error: {exc}", err=True)
+        raise SystemExit(1) from exc
+    click.echo(f"sent Pushover message: {title}")
 
 
 @main.command("init")

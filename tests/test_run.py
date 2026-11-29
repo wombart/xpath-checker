@@ -180,3 +180,39 @@ def test_invalid_configuration_fails_only_that_site(
     assert (tmp_path / "state" / "demo.json").exists()
     broken = (tmp_path / "state" / "broken.json").read_text(encoding="utf-8")
     assert '"status": "error"' in broken
+
+
+def test_site_filter_limits_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sites = _prepare(tmp_path, monkeypatch)
+    (sites / "other.yml").write_text(SITE_YML, encoding="utf-8")
+
+    code = run(
+        sites_dir=sites,
+        state_dir=tmp_path / "state",
+        docs_dir=tmp_path / "docs",
+        only=("demo",),
+        notifications=False,
+        sleep=lambda _seconds: None,
+    )
+
+    assert code == 0
+    assert (tmp_path / "state" / "demo.json").exists()
+    assert not (tmp_path / "state" / "other.json").exists()
+
+
+def test_unknown_site_filter_is_a_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sites = _prepare(tmp_path, monkeypatch)
+
+    code = run(
+        sites_dir=sites,
+        state_dir=tmp_path / "state",
+        docs_dir=tmp_path / "docs",
+        only=("nope",),
+        notifications=False,
+        sleep=lambda _seconds: None,
+    )
+
+    assert code == 2
+    assert "unknown site slug(s): nope" in capsys.readouterr().err
