@@ -5,8 +5,40 @@
     <link>https://magic.wizards.com/en/news/archive</link>
     <description>Changes detected on Magic: The Gathering - News Archive by xpath-checker</description>
     <language>en</language>
-    <lastBuildDate>Sun, 29 Nov 2026 17:51:12 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 30 Nov 2026 16:59:11 +0000</lastBuildDate>
     <generator>xpath-checker 0.1.0</generator>
+    <item>
+      <title>The Joy of Others</title>
+      <link>https://magic.wizards.com/en/news/making-magic/the-joy-of-others</link>
+      <guid isPermaLink="false">730fbc5af40003a7d39607d4eb1d1c6b</guid>
+      <pubDate>Mon, 30 Nov 2026 16:59:11 +0000</pubDate>
+      <description>added in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Banned and Restricted Announcement – November 30, 2026</title>
+      <link>https://magic.wizards.com/en/news/announcements/banned-and-restricted-november-30-2026</link>
+      <guid isPermaLink="false">9154413230b70b27ef7996308bb37927</guid>
+      <pubDate>Mon, 30 Nov 2026 16:59:11 +0000</pubDate>
+      <description>added in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Everything New for Competitive Play in 2027</title>
+      <link>https://magic.wizards.com/en/news/announcements/everything-new-for-competitive-play-in-2027</link>
+      <guid isPermaLink="false">d46bac4f94d532bb91d2d7baec846c09</guid>
+      <pubDate>Mon, 30 Nov 2026 16:59:11 +0000</pubDate>
+      <description>removed in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Design Files: Fifth Dawn, Part 3</title>
+      <link>https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-3</link>
+      <guid isPermaLink="false">c54644e15091c9ad0260f2f904c8ef23</guid>
+      <pubDate>Mon, 30 Nov 2026 16:59:11 +0000</pubDate>
+      <description>removed in watch archive</description>
+      <category>archive</category>
+    </item>
     <item>
       <title>Arena Direct for Magic: The Gathering® | Star Trek™, December 4–13</title>
       <link>https://magic.wizards.com/en/news/mtg-arena/arena-direct</link>

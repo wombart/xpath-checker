@@ -5,10 +5,10 @@
   "version": 1,
   "watches": {
     "archive": {
-      "/en/news/announcements/everything-new-for-competitive-play-in-2027": {
-        "hash": "5c84ae9e16744456545d660c4fc7f89a87855640c8c847909a9bcf4dbc4d308b",
-        "link": "https://magic.wizards.com/en/news/announcements/everything-new-for-competitive-play-in-2027",
-        "title": "Everything New for Competitive Play in 2027"
+      "/en/news/announcements/banned-and-restricted-november-30-2026": {
+        "hash": "9f4104e04139b8d8b6f43835c54fba3e69bc5dce6bc61b0f37298d36afa0b649",
+        "link": "https://magic.wizards.com/en/news/announcements/banned-and-restricted-november-30-2026",
+        "title": "Banned and Restricted Announcement – November 30, 2026"
       },
       "/en/news/announcements/secret-lair-my-arrakis-my-superdrop": {
         "hash": "f1615c1019a421a60b3e6d554c88b12e7e5f625f26262360f2abe77e7df5d934",
@@ -20,15 +20,15 @@
         "link": "https://magic.wizards.com/en/news/feature/magic-rules-blog-mana-abilities",
         "title": "Magic Rules Blog: Mana Abilities"
       },
-      "/en/news/making-magic/design-files-fifth-dawn-part-3": {
-        "hash": "696ab12e54d5c18d5a09fb801fa2a42a49f611a076476abb3f867b55011bf243",
-        "link": "https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-3",
-        "title": "Design Files: Fifth Dawn, Part 3"
-      },
       "/en/news/making-magic/design-files-fifth-dawn-part-4": {
         "hash": "d52d08ec5abf8ae5da6c2f3f26e3dbc1a79e2d2c8a581b87f5b4eb4bccd48ee5",
         "link": "https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-4",
         "title": "Design Files: Fifth Dawn, Part 4"
+      },
+      "/en/news/making-magic/the-joy-of-others": {
+        "hash": "3aa09b01100d2a68689beeba01a063fc6d9f82a74eab3fe63ef3e611bf6772bc",
+        "link": "https://magic.wizards.com/en/news/making-magic/the-joy-of-others",
+        "title": "The Joy of Others"
       },
       "/en/news/mtg-arena/announcements-november-16-2026": {
         "hash": "70b6779228c09d95b35711470e0d82398191572e920d2256f467a4d2ba6f0584",
