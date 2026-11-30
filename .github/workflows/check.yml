@@ -2,10 +2,12 @@ name: check
 
 on:
   schedule:
-    # Two offsets per hour: GitHub's scheduler is best-effort, and events at the
-    # top of the hour are the most likely to be delayed or dropped. A run that
-    # finds nothing new is silent, so the second offset costs nothing.
-     - cron: "0 */1 * * *"
+    # Two offsets per hour instead of one at the top of the hour: GitHub's
+    # scheduler is best-effort, and events at minute 0 are the most likely to be
+    # delayed or dropped. A run that finds nothing new is silent, so the extra
+    # offset costs nothing.
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       dry-run:
