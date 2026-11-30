@@ -10,11 +10,6 @@
         "link": "https://magic.wizards.com/en/news/announcements/banned-and-restricted-november-30-2026",
         "title": "Banned and Restricted Announcement – November 30, 2026"
       },
-      "/en/news/announcements/secret-lair-my-arrakis-my-superdrop": {
-        "hash": "f1615c1019a421a60b3e6d554c88b12e7e5f625f26262360f2abe77e7df5d934",
-        "link": "https://magic.wizards.com/en/news/announcements/secret-lair-my-arrakis-my-superdrop",
-        "title": "Secret Lair: My Arrakis, My Superdrop"
-      },
       "/en/news/feature/magic-rules-blog-mana-abilities": {
         "hash": "f072db3c2df771026bd55000a4902a37d332f90215fed7989b480e0827e6110d",
         "link": "https://magic.wizards.com/en/news/feature/magic-rules-blog-mana-abilities",
@@ -30,20 +25,25 @@
         "link": "https://magic.wizards.com/en/news/making-magic/the-joy-of-others",
         "title": "The Joy of Others"
       },
-      "/en/news/mtg-arena/announcements-november-16-2026": {
-        "hash": "70b6779228c09d95b35711470e0d82398191572e920d2256f467a4d2ba6f0584",
-        "link": "https://magic.wizards.com/en/news/mtg-arena/announcements-november-16-2026",
-        "title": "MTG Arena Announcements – November 16, 2026"
-      },
       "/en/news/mtg-arena/announcements-november-23-2026": {
         "hash": "3adfe4f8551cde2c4c8f9b161da11e957ebe3f3cb7b0bbf67737332d47be081b",
         "link": "https://magic.wizards.com/en/news/mtg-arena/announcements-november-23-2026",
         "title": "MTG Arena Announcements – November 23, 2026"
       },
+      "/en/news/mtg-arena/announcements-november-30-2026": {
+        "hash": "29d3e6f2383b32acb128c6e9a828542f8537cec2031ef9f401942270838cbd49",
+        "link": "https://magic.wizards.com/en/news/mtg-arena/announcements-november-30-2026",
+        "title": "MTG Arena Announcements – November 30, 2026"
+      },
       "/en/news/mtg-arena/arena-direct": {
         "hash": "0c28094ff311a326638ddae26b2ebbf304c0db4862270519b855f8102f663ca6",
         "link": "https://magic.wizards.com/en/news/mtg-arena/arena-direct",
         "title": "Arena Direct for Magic: The Gathering® | Star Trek™, December 4–13"
+      },
+      "/en/news/mtg-arena/ranked-season": {
+        "hash": "eb31392e91fbafe84ad662cba87e9b5232e0846c42ce1299a8c382c7ec75e289",
+        "link": "https://magic.wizards.com/en/news/mtg-arena/ranked-season",
+        "title": "MTG Arena Ranked Season Details"
       }
     }
   }

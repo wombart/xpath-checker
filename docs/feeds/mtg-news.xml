@@ -5,8 +5,40 @@
     <link>https://magic.wizards.com/en/news/archive</link>
     <description>Changes detected on Magic: The Gathering - News Archive by xpath-checker</description>
     <language>en</language>
-    <lastBuildDate>Mon, 30 Nov 2026 16:59:11 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 30 Nov 2026 21:07:26 +0000</lastBuildDate>
     <generator>xpath-checker 0.1.0</generator>
+    <item>
+      <title>MTG Arena Announcements – November 30, 2026</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/announcements-november-30-2026</link>
+      <guid isPermaLink="false">17a911271b6b9231713644704bdf98d5</guid>
+      <pubDate>Mon, 30 Nov 2026 21:07:26 +0000</pubDate>
+      <description>added in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>MTG Arena Ranked Season Details</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/ranked-season</link>
+      <guid isPermaLink="false">977a3d9e27db00e41844601d608df025</guid>
+      <pubDate>Mon, 30 Nov 2026 21:07:26 +0000</pubDate>
+      <description>added in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Secret Lair: My Arrakis, My Superdrop</title>
+      <link>https://magic.wizards.com/en/news/announcements/secret-lair-my-arrakis-my-superdrop</link>
+      <guid isPermaLink="false">8ab46ea1e83d4990e3cbc29506966502</guid>
+      <pubDate>Mon, 30 Nov 2026 21:07:26 +0000</pubDate>
+      <description>removed in watch archive</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>MTG Arena Announcements – November 16, 2026</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/announcements-november-16-2026</link>
+      <guid isPermaLink="false">0f076c717d50abafe7d89d9cedf67ef7</guid>
+      <pubDate>Mon, 30 Nov 2026 21:07:26 +0000</pubDate>
+      <description>removed in watch archive</description>
+      <category>archive</category>
+    </item>
     <item>
       <title>The Joy of Others</title>
       <link>https://magic.wizards.com/en/news/making-magic/the-joy-of-others</link>
