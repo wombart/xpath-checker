@@ -225,14 +225,16 @@ watches:
       - .//*[contains(@class,'mtg-countdown')]
 ```
 
-[`sites/pentling-aktuelles.yml`](./sites/pentling-aktuelles.yml) watches a municipal news feed
-instead of the HTML list — the site is behind a WAF that is friendlier to its own feed, and a feed
-is a far more stable contract than markup. Three things worth copying: the post id is the item
-identity (the site renames slugs, and two articles may even share a title), `content:encoded` is
-excluded so a full-body feed does not report every edit, and `local-name()` sidesteps XML
-namespaces:
+### Watching a feed instead of a page
+
+Many sites publish their own RSS or Atom feed, which is a far more stable contract than markup and
+works even where a page's own bot protection does not. Point `url` at the feed and select `//item`
+(Atom: `//entry`). Three things worth copying: the `guid` is the item identity, because it survives
+slug renames; `content:encoded` is excluded, so a full-text feed does not report every body edit;
+and `local-name()` sidesteps XML namespace prefixes:
 
 ```yaml
+url: https://example.com/feed/
 watches:
   articles:
     xpath: //item
@@ -246,7 +248,20 @@ watches:
 
 ## GitHub Actions setup
 
-The workflow lives in [`.github/workflows/check.yml`](./.github/workflows/check.yml) and runs hourly.
+The workflow lives in [`.github/workflows/check.yml`](./.github/workflows/check.yml) and is scheduled
+hourly, at two different offsets:
+
+```yaml
+  schedule:
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
+```
+
+GitHub's scheduler is best-effort: events at the top of the hour are the busiest and are sometimes
+delayed by an hour or dropped entirely. Two offsets mean a dropped event does not leave a gap, and a
+run that finds nothing new is silent — no duplicate notifications. If a run is skipped, nothing is
+lost either: the next run compares against the last snapshot and reports everything that happened in
+between.
 
 1. **Add configuration files** under `sites/` and commit them.
 2. **Allow the workflow to push.** The workflow declares `permissions: contents: write`. If your
@@ -258,7 +273,8 @@ The workflow lives in [`.github/workflows/check.yml`](./.github/workflows/check.
    `https://<user>.github.io/<repo>/`). It becomes the link attached to every Pushover message.
 5. **Enable GitHub Pages**: *Settings → Pages → Build and deployment → Source: Deploy from a
    branch*, branch `main`, folder `/docs`.
-6. **Adjust the schedule** in the workflow (`cron: "0 * * * *"` is hourly). Manual runs are possible
+6. **Adjust the schedule** in the workflow (`17 * * * *` and `47 * * * *` are the two hourly
+   offsets). Manual runs are possible
    via *Actions → check → Run workflow*; enable `dry-run` there to try a change without writing.
 
 > Pages on a **private** repository requires a paid GitHub plan, and everything in `state/` and

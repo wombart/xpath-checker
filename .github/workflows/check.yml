@@ -2,8 +2,11 @@ name: check
 
 on:
   schedule:
-    # Every hour. Change this to watch less or more often.
-    - cron: "0 * * * *"
+    # Two offsets per hour: GitHub's scheduler is best-effort, and events at the
+    # top of the hour are the most likely to be delayed or dropped. A run that
+    # finds nothing new is silent, so the second offset costs nothing.
+    - cron: "17 * * * *"
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       dry-run:
