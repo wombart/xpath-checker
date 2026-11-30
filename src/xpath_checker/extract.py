@@ -1,4 +1,4 @@
-"""Turning fetched HTML into trackable items."""
+"""Turning fetched documents into trackable items."""
 
 from __future__ import annotations
 
@@ -16,6 +16,11 @@ from lxml import html as lxml_html
 from .config import Site, Watch
 
 WHITESPACE_RE = re.compile(r"\s+")
+FEED_DOCUMENT_RE = re.compile(
+    r"^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--.*?-->\s*)*<\s*(?:rss|feed|rdf:RDF)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+XML_DECLARATION_RE = re.compile(r"^\s*<\?xml[^>]*\?>", re.IGNORECASE)
 
 
 class ExtractError(Exception):
@@ -39,11 +44,28 @@ def normalize(value: str) -> str:
     return WHITESPACE_RE.sub(" ", unicodedata.normalize("NFC", value)).strip()
 
 
-def parse_document(html_text: str) -> etree._Element:
+def parse_document(page: str) -> etree._Element:
+    """Parse HTML, or a syndication feed when the document is RSS, Atom or RDF."""
+    if FEED_DOCUMENT_RE.match(page):
+        return _parse_feed(page)
     try:
-        return lxml_html.document_fromstring(html_text)
+        return lxml_html.document_fromstring(page)
     except (etree.ParserError, ValueError) as exc:
         raise ExtractError(f"cannot parse HTML: {exc}") from exc
+
+
+def _parse_feed(page: str) -> etree._Element:
+    # The declaration was already honoured while decoding, and lxml rejects a
+    # str that still carries one, so drop it before encoding back to UTF-8.
+    body = XML_DECLARATION_RE.sub("", page, count=1)
+    parser = etree.XMLParser(recover=True, resolve_entities=False, no_network=True)
+    try:
+        root = etree.fromstring(body.encode("utf-8"), parser=parser)
+    except (etree.XMLSyntaxError, ValueError) as exc:
+        raise ExtractError(f"cannot parse feed: {exc}") from exc
+    if root is None:
+        raise ExtractError("cannot parse feed: empty document")
+    return root
 
 
 def extract_items(tree: etree._Element, watch: Watch, site: Site) -> tuple[list[Item], list[str]]:

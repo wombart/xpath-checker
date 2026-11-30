@@ -1,69 +1,59 @@
 {
-  "consecutive_failures": 1,
+  "consecutive_failures": 0,
   "slug": "pentling-aktuelles",
-  "status": "error",
+  "status": "ok",
   "version": 1,
   "watches": {
     "articles": {
-      "https://www.pentling.de/bekanntmachung-gebuehren-kindertageseinrichtungen/": {
-        "hash": "001521a06184cb19680894075a86edff1237ebe8891e31cbe3ca1ae5ba68cc97",
-        "link": "https://www.pentling.de/bekanntmachung-gebuehren-kindertageseinrichtungen/",
-        "title": "Bekanntmachung Gebühren Kindertageseinrichtungen"
-      },
-      "https://www.pentling.de/entspannungstraining-fuer-pflegende-angehoerige/": {
-        "hash": "0af85d53fd7c4cd8be97424e98d604b092456280203559c5e6509e94c534f5c6",
-        "link": "https://www.pentling.de/entspannungstraining-fuer-pflegende-angehoerige/",
-        "title": "Entspannungstraining für pflegende Angehörige"
-      },
-      "https://www.pentling.de/faehrbetrieb-der-mattinger-faehre-wieder-aufgenommen/": {
-        "hash": "098c14616415ec09075871f140896c3215a58bec46941d0f3bdbb657b82ba77b",
-        "link": "https://www.pentling.de/faehrbetrieb-der-mattinger-faehre-wieder-aufgenommen/",
-        "title": "Fährbetrieb der Mattinger Fähre wieder aufgenommen"
-      },
-      "https://www.pentling.de/gemeinderatssitzung-am-donnerstag-19-november-2026/": {
-        "hash": "f375826d9cbe9d521b44a728e570db885c4406ca837a1bc89ffec723fd762ef6",
-        "link": "https://www.pentling.de/gemeinderatssitzung-am-donnerstag-19-november-2026/",
-        "title": "Gemeinderatssitzung am Donnerstag, 19. November 2026"
-      },
-      "https://www.pentling.de/glasfaserausbau-in-matting-uebergangsloesungen-fuer-betroffene-haushalte/": {
-        "hash": "dc155ed547d9354c4cdfc64be76aa2a5d30fe009343c8f13e8e4dc9a21c46704",
-        "link": "https://www.pentling.de/glasfaserausbau-in-matting-uebergangsloesungen-fuer-betroffene-haushalte/",
-        "title": "Glasfaserausbau in Matting – Übergangslösungen für betroffene Haushalte"
-      },
-      "https://www.pentling.de/information-zum-glasfaserausbau-im-ortsteil-matting/": {
-        "hash": "f87311f374a5236285f3ab73fe6e159ab8eb6a0f8c0f3ef02d79d50f93852d85",
-        "link": "https://www.pentling.de/information-zum-glasfaserausbau-im-ortsteil-matting/",
-        "title": "Information zum Glasfaserausbau im Ortsteil Matting"
-      },
-      "https://www.pentling.de/rewag-kulturfonds-2027/": {
-        "hash": "bddf536562894621e7f804259228bbc788d6ac8e46aa5d35ff1024d2ffb93979",
-        "link": "https://www.pentling.de/rewag-kulturfonds-2027/",
-        "title": "REWAG-Kulturfonds 2027"
-      },
-      "https://www.pentling.de/richtlinie-zur-foerderung-der-balkonkraftwerke-ab-01-01-2027/": {
-        "hash": "8e66db5eed1d05c21b3591de010cb2b31a49e2c2b89dbd8bf774d46371d32497",
+      "https://www.pentling.de/?p=6632": {
+        "hash": "89c2c29f41ee95cacd5f73a724851c01f6d143d3290fcd175575c432cb2ba05e",
         "link": "https://www.pentling.de/richtlinie-zur-foerderung-der-balkonkraftwerke-ab-01-01-2027/",
         "title": "Bekanntmachung Gebühren Kindertageseinrichtungen"
       },
-      "https://www.pentling.de/telekom-direktvertrieb-in-seedorf-poign-und-haenghof/": {
-        "hash": "206ad6f041e009468dfbf2a1f4986cd94c5cc64e941358bfb8cef79621e4c4c2",
-        "link": "https://www.pentling.de/telekom-direktvertrieb-in-seedorf-poign-und-haenghof/",
-        "title": "Telekom Direktvertrieb in Seedorf, Poign und Hänghof"
-      },
-      "https://www.pentling.de/wassersperrung-in-pentling-schulstrasse-reiterweg-am-10-11-2026/": {
-        "hash": "b7a747681db48593fdd334050578a222f1910fc9b97da4f19f4b3ad13a40139e",
+      "https://www.pentling.de/?p=6704": {
+        "hash": "80ddec41c1ab09f68684ee8a1e5ba141553930300837182fdcf0bc695aff36f6",
         "link": "https://www.pentling.de/wassersperrung-in-pentling-schulstrasse-reiterweg-am-10-11-2026/",
         "title": "Wassersperrung in Pentling (Schulstraße, Reiterweg) am 10.11.2026"
       },
-      "https://www.pentling.de/weihnachtmarkt-am-rathausplatz/": {
-        "hash": "9b1d1eb1b3ffc64527c1514294125126a16fd4801fb30cd2c5b38afef0e77dc0",
+      "https://www.pentling.de/?p=6712": {
+        "hash": "0492cceb132fd82030e736aa4156e754f2296067a92e4a0476e73b52f26538cd",
+        "link": "https://www.pentling.de/entspannungstraining-fuer-pflegende-angehoerige/",
+        "title": "Entspannungstraining für pflegende Angehörige"
+      },
+      "https://www.pentling.de/?p=6715": {
+        "hash": "ffdb6b02fca5f722fdd889f95c732efeb570d09476d7c89b48d9c89a1dc2ef56",
+        "link": "https://www.pentling.de/gemeinderatssitzung-am-donnerstag-19-november-2026/",
+        "title": "Gemeinderatssitzung am Donnerstag, 19. November 2026"
+      },
+      "https://www.pentling.de/?p=6718": {
+        "hash": "3fb8c46ab4885487ea9e103807e16ffaf41d9b3fc6270d76d1c474ceb4e65da7",
+        "link": "https://www.pentling.de/faehrbetrieb-der-mattinger-faehre-wieder-aufgenommen/",
+        "title": "Fährbetrieb der Mattinger Fähre wieder aufgenommen"
+      },
+      "https://www.pentling.de/?p=6722": {
+        "hash": "e375bef5162595c83904c80fe38a9d97ebe95f7a94b4f19c46ab904801f8a4ac",
+        "link": "https://www.pentling.de/wichtige-informationen-zur-befuellung-der-gelben-tonne/",
+        "title": "Wichtige Informationen zur Befüllung der Gelben Tonne"
+      },
+      "https://www.pentling.de/?p=6727": {
+        "hash": "2694a03e52b1a888a0d655422f580740c052c11d51db442a0ef65ac77c63e689",
         "link": "https://www.pentling.de/weihnachtmarkt-am-rathausplatz/",
         "title": "Weihnachtmarkt am Rathausplatz"
       },
-      "https://www.pentling.de/wichtige-informationen-zur-befuellung-der-gelben-tonne/": {
-        "hash": "3e4fa816665f173c01b6a8b73f00b15805f412c88ae64135433ef873f1b37070",
-        "link": "https://www.pentling.de/wichtige-informationen-zur-befuellung-der-gelben-tonne/",
-        "title": "Wichtige Informationen zur Befüllung der Gelben Tonne"
+      "https://www.pentling.de/?p=6734": {
+        "hash": "1b8dcf1c702e662e32d57ab285d83d06c8f488f600f60603d5b78650c245056e",
+        "link": "https://www.pentling.de/telekom-direktvertrieb-in-seedorf-poign-und-haenghof/",
+        "title": "Telekom Direktvertrieb in Seedorf, Poign und Hänghof"
+      },
+      "https://www.pentling.de/?p=6737": {
+        "hash": "aec83ae7d5411b283aebc25c29cb389f5873f368fdba966d00d3937b04469641",
+        "link": "https://www.pentling.de/rathausoeffnungszeiten-am-22-dezember-geaendert/",
+        "title": "Ersatzneubauten Kreuzungsbauwerk Autobahnkreuz Regensburg"
+      },
+      "https://www.pentling.de/?p=6746": {
+        "hash": "9533a45857f12f8cb8b9aadef5a8225a3e677243700bfa2105a787a64c49d243",
+        "link": "https://www.pentling.de/glasfaserausbau-in-matting-uebergangsloesungen-fuer-betroffene-haushalte/",
+        "title": "Glasfaserausbau in Matting – Übergangslösungen für betroffene Haushalte"
       }
     }
   }

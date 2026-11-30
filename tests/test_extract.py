@@ -109,6 +109,57 @@ def test_exclude_xpath_also_hides_links_of_excluded_subtrees() -> None:
     assert _items(page, watch)[0].hash == _items(changed, watch)[0].hash
 
 
+FEED_PAGE = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+  <title>Demo</title>
+  <item>
+    <title>One</title>
+    <link>https://example.com/one</link>
+    <guid isPermaLink="false">https://example.com/?p=1</guid>
+    <pubDate>Mon, 30 Nov 2026 06:44:46 +0000</pubDate>
+    <description><![CDATA[Short excerpt]]></description>
+    <content:encoded><![CDATA[<p>Long body</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>Two</title>
+    <link>https://example.com/two</link>
+    <guid isPermaLink="false">https://example.com/?p=2</guid>
+    <description><![CDATA[Second excerpt]]></description>
+  </item>
+</channel>
+</rss>
+"""
+
+
+def _feed_watch(**overrides: object) -> Watch:
+    defaults: dict[str, object] = {
+        "name": "articles",
+        "xpath": "//item",
+        "id_xpath": "./guid",
+        "title_xpath": "./title",
+        "link_xpath": "./link",
+    }
+    defaults.update(overrides)
+    return Watch(**defaults)  # type: ignore[arg-type]
+
+
+def test_parses_rss_feeds_including_void_link_elements() -> None:
+    items = _items(FEED_PAGE, _feed_watch())
+
+    assert [item.id for item in items] == ["https://example.com/?p=1", "https://example.com/?p=2"]
+    assert [item.title for item in items] == ["One", "Two"]
+    assert items[0].link == "https://example.com/one"
+
+
+def test_feed_content_encoded_can_be_excluded() -> None:
+    watch = _feed_watch(exclude_xpath=("./*[local-name()='encoded']",))
+    edited_body = FEED_PAGE.replace("Long body", "Changed body")
+
+    assert _items(FEED_PAGE, watch)[0].hash == _items(edited_body, watch)[0].hash
+    assert _items(FEED_PAGE, _feed_watch())[0].hash != _items(edited_body, _feed_watch())[0].hash
+
+
 def test_zero_matches_is_an_error() -> None:
     with pytest.raises(ExtractError, match="matched 0 elements"):
         _items("<html><body><p>nothing here</p></body></html>", _watch())

@@ -11,7 +11,8 @@ page on GitHub Pages.
 ## What it does
 
 - Fetches each configured page over plain HTTP and evaluates every configured **watch** (an XPath
-  expression).
+  expression). Pages and syndication feeds both work: RSS items are `//item`, Atom entries are
+  `//entry`.
 - Compares the matched elements with the previous run and classifies each difference as
   **added**, **removed** or **modified**. Reordering alone is never a change.
 - Sends **one** Pushover summary per run (only when something happened).
@@ -224,19 +225,23 @@ watches:
       - .//*[contains(@class,'mtg-countdown')]
 ```
 
-[`sites/pentling-aktuelles.yml`](./sites/pentling-aktuelles.yml) watches a municipal news list. Two
-things worth copying here: the permalink is the item identity, because two articles may share a
-title, and the class is matched as a whole token, because `vcex-post-type-entry` is also a prefix of
-nested `-inner`/`-details`/`-title` classes that a plain `contains()` would match too:
+[`sites/pentling-aktuelles.yml`](./sites/pentling-aktuelles.yml) watches a municipal news feed
+instead of the HTML list — the site is behind a WAF that is friendlier to its own feed, and a feed
+is a far more stable contract than markup. Three things worth copying: the post id is the item
+identity (the site renames slugs, and two articles may even share a title), `content:encoded` is
+excluded so a full-body feed does not report every edit, and `local-name()` sidesteps XML
+namespaces:
 
 ```yaml
 watches:
   articles:
-    xpath: //div[contains(concat(' ', normalize-space(@class), ' '), ' vcex-post-type-entry ')]
-    id_xpath: .//h4/a/@href
-    title_xpath: .//h4/a//text()
-    link_xpath: .//h4/a/@href
+    xpath: //item
+    id_xpath: ./guid
+    title_xpath: ./title
+    link_xpath: ./link
     compare: [text]
+    exclude_xpath:
+      - ./*[local-name()='encoded']
 ```
 
 ## GitHub Actions setup
@@ -391,6 +396,10 @@ if all of that guesses wrong, the page needs a fix on the site's side.
 
 **A page needs JavaScript** — out of scope by design (see
 [the ADR](./docs/adr/0003-static-http-only.md)). Look for an API or an existing feed to watch.
+
+**A page sits behind a WAF or blocks the runner** — many sites publish their own RSS feed
+(`/feed/` on WordPress, `/rss.xml`, `/atom.xml`). Watching that feed is both more stable than
+scraping markup and often the only path that is not blocked; point `url` at it and select `//item`.
 
 **Sudden flood of added/removed items** — you changed `xpath` or `id_xpath`, or the site switched to
 a different identifier (new URL scheme, cache-busting ids). To restart cleanly, delete

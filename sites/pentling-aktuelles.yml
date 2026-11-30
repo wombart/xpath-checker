@@ -1,14 +1,18 @@
 name: "Gemeinde Pentling - Aktuelles"
-url: https://www.pentling.de/aktuelles/
+# Watch the site's own RSS feed instead of the HTML list: stable structure and
+# no markup guesswork. The WAF in front of the domain still decides whether the
+# runner may reach it at all.
+url: https://www.pentling.de/feed/
 
 watches:
   articles:
-    # One item per article card. The class is matched as a whole token, because
-    # "vcex-post-type-entry" is also a prefix of nested -inner/-details/-title
-    # classes and a plain contains() would match them as well.
-    xpath: //div[contains(concat(' ', normalize-space(@class), ' '), ' vcex-post-type-entry ')]
-    # The permalink is the identity: two different articles can share a title.
-    id_xpath: .//h4/a/@href
-    title_xpath: .//h4/a//text()
-    link_xpath: .//h4/a/@href
+    xpath: //item
+    # The post id survives the frequent slug changes on this site.
+    id_xpath: ./guid
+    title_xpath: ./title
+    link_xpath: ./link
     compare: [text]
+    # The feed ships the whole article body in content:encoded. Ignoring it keeps
+    # this watch about new articles rather than every body edit.
+    exclude_xpath:
+      - ./*[local-name()='encoded']
