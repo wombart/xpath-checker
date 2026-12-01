@@ -6,6 +6,8 @@ import codecs
 import re
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import httpx
 
@@ -15,9 +17,13 @@ RETRIES = 2
 BACKOFF_SECONDS = 1.0
 MAX_RETRY_AFTER_SECONDS = 60.0
 CHARSET_SNIFF_BYTES = 4096
+MAX_BODY_BYTES = 10 * 1024 * 1024
 
+# UTF-32 first: its little-endian BOM starts with the UTF-16 one.
 BOMS = (
     (codecs.BOM_UTF8, "utf-8-sig"),
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
     (codecs.BOM_UTF16_LE, "utf-16"),
     (codecs.BOM_UTF16_BE, "utf-16"),
 )
@@ -73,14 +79,35 @@ def _meta_charset(content: bytes) -> str | None:
 
 
 def _retry_after(response: httpx.Response) -> float | None:
+    """Seconds to wait from a Retry-After header in either delay or HTTP-date form."""
     value = response.headers.get("retry-after", "").strip()
     if not value:
         return None
     try:
         seconds = float(value)
     except ValueError:
-        return None
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        seconds = (when - datetime.now(UTC)).total_seconds()
     return min(max(seconds, 0.0), MAX_RETRY_AFTER_SECONDS)
+
+
+def _read_limited(response: httpx.Response, url: str) -> bytes:
+    declared = response.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+        raise FetchError(f"{url}: response of {declared} bytes exceeds {MAX_BODY_BYTES} bytes")
+    chunks: list[bytes] = []
+    size = 0
+    for chunk in response.iter_bytes():
+        size += len(chunk)
+        if size > MAX_BODY_BYTES:
+            raise FetchError(f"{url}: response exceeds {MAX_BODY_BYTES} bytes")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _server_hint(response: httpx.Response) -> str:
@@ -94,21 +121,22 @@ def _fetch_with_retries(http: httpx.Client, site: Site, sleep: Sleep) -> tuple[s
     for attempt in range(RETRIES + 1):
         retry_after: float | None = None
         try:
-            response = http.get(
+            with http.stream(
+                "GET",
                 site.url,
                 headers=site.request_headers,
                 timeout=site.timeout,
                 follow_redirects=True,
-            )
+            ) as response:
+                if response.status_code < 400:
+                    content = _read_limited(response, site.url)
+                    return str(response.url), decode_body(content, response.charset_encoding)
+                last_error = f"HTTP {response.status_code}{_server_hint(response)}"
+                if response.status_code < 500 and response.status_code != 429:
+                    raise FetchError(f"{site.url}: {last_error}")
+                retry_after = _retry_after(response)
         except httpx.HTTPError as exc:
             last_error = f"{type(exc).__name__}: {exc}"
-        else:
-            if response.status_code < 400:
-                return str(response.url), decode_body(response.content, response.charset_encoding)
-            last_error = f"HTTP {response.status_code}{_server_hint(response)}"
-            if response.status_code < 500 and response.status_code != 429:
-                raise FetchError(f"{site.url}: {last_error}")
-            retry_after = _retry_after(response)
 
         if attempt < RETRIES:
             sleep(retry_after if retry_after is not None else BACKOFF_SECONDS * (2**attempt))

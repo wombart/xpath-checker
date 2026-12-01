@@ -33,6 +33,17 @@ def test_loads_site_with_defaults(tmp_path: Path) -> None:
     assert watch.notify_removals is False
 
 
+@pytest.mark.parametrize(("language", "valid"), [("de", True), ("de-DE", True), ("german", False)])
+def test_language_must_be_a_language_tag(tmp_path: Path, language: str, valid: bool) -> None:
+    path = _write(tmp_path, "demo.yml", f"language: {language}\n{VALID}")
+
+    if valid:
+        assert load_site(path).language == language
+    else:
+        with pytest.raises(ConfigError, match="'language'"):
+            load_site(path)
+
+
 def test_reads_all_optional_fields(tmp_path: Path) -> None:
     path = _write(
         tmp_path,

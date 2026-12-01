@@ -53,6 +53,8 @@ def entry_for_change(slug: str, change: Change, published: datetime) -> FeedEntr
         title=change.title,
         link=change.link,
         published=published,
+        excerpt=change.excerpt,
+        previous_title=change.previous_title,
     )
 
 
@@ -66,6 +68,7 @@ def entry_for_baseline(slug: str, watch: str, item: Item, published: datetime) -
         title=item.title or item.id,
         link=item.link,
         published=published,
+        excerpt=item.excerpt,
     )
 
 
@@ -133,7 +136,7 @@ def render(site: Site, entries: list[FeedEntry], *, generated_at: datetime) -> s
     ET.SubElement(channel, "title").text = site.name
     ET.SubElement(channel, "link").text = site.url
     ET.SubElement(channel, "description").text = f"Changes detected on {site.name} by xpath-checker"
-    ET.SubElement(channel, "language").text = "en"
+    ET.SubElement(channel, "language").text = site.language
     ET.SubElement(channel, "lastBuildDate").text = _format_date(
         entries[0].pub_date if entries else generated_at
     )
@@ -165,14 +168,21 @@ def _entry(
     title: str,
     link: str | None,
     published: datetime,
+    excerpt: str = "",
+    previous_title: str | None = None,
 ) -> FeedEntry:
     parts = [slug, watch, change_type, item_id, content_hash]
     guid = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:32]
+    description = f"{change_type} in watch {watch}"
+    if previous_title:
+        description += f"\nPreviously: {previous_title}"
+    if excerpt:
+        description += f"\n\n{excerpt}"
     return FeedEntry(
         guid=guid,
         title=title,
         link=link,
-        description=f"{change_type} in watch {watch}",
+        description=description,
         watch=watch,
         pub_date=published,
     )

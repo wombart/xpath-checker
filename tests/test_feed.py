@@ -1,13 +1,16 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from xpath_checker.config import Site
+from xpath_checker.diff import Change
 from xpath_checker.extract import Item
 from xpath_checker.feed import (
     MAX_ENTRIES,
     FeedError,
+    entry_for_change,
     load_entries,
     publish,
     read_channel,
@@ -81,3 +84,27 @@ def test_corrupt_feed_is_rejected_instead_of_silently_dropped(tmp_path: Path) ->
 
     with pytest.raises(FeedError, match="cannot read feed"):
         load_entries(path)
+
+
+def test_entries_describe_the_item_and_its_previous_title(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    change = Change(
+        watch="main",
+        type="modified",
+        item_id="a",
+        title="Release moved to May",
+        link=None,
+        content_hash="h2",
+        excerpt="Release moved to May. Pre-orders open now.",
+        previous_title="Release in April",
+    )
+    german = replace(SITE, language="de")
+
+    publish(path, german, [entry_for_change("demo", change, moment)], generated_at=moment)
+
+    description = load_entries(path)[0].description
+    assert description.startswith("modified in watch main")
+    assert "Previously: Release in April" in description
+    assert "Pre-orders open now." in description
+    assert "<language>de</language>" in path.read_text(encoding="utf-8")

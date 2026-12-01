@@ -102,6 +102,7 @@ watches:                               # required, at least one
 | `url`                  | yes      | —        | Page to fetch                                                                       |
 | `timeout`              | no       | `30`     | Seconds per request                                                                 |
 | `headers`              | no       | `{}`     | Extra request headers                                                               |
+| `language`             | no       | `en`     | Language tag of the published feed (e.g. `de`, `de-DE`)                             |
 | `watches`              | yes      | —        | Named watches, at least one                                                         |
 | `watches.<name>.xpath` | yes      | —        | Selects the elements to track; must return elements, not attributes or text         |
 | `id_xpath`             | no       | —        | Relative XPath whose value identifies an item across runs (e.g. `@href`)            |
@@ -130,7 +131,9 @@ does not shuffle. Keep `id_xpath` **raw** (don't turn it into an absolute URL) s
 protocol change does not invalidate every item.
 
 If the same `id_xpath` value occurs more than once on a page, those items fall back to their content
-hash and a warning is printed — the tool never silently merges two different items.
+hash and a warning is printed — the tool never silently merges two different items. Items whose
+content is identical as well get a position suffix (`content:<hash>#2`, `#3`, …) and another
+warning; reordering such twins may then show up as changes.
 
 ### What counts as a change
 
@@ -186,6 +189,8 @@ watches:
 ```
 
 Only runs with an existing snapshot are checked: the first run of a watch is always a baseline.
+The two ratio guards ignore count changes of up to three items, so a small list growing from one to
+four entries is not mistaken for a broken selector.
 
 ### Pagination caveat
 
@@ -284,10 +289,15 @@ The workflow commits `state/` and `docs/` back to `main` only when their content
 A failing site commits its `status: error` once (not on every retry), so you get exactly one
 notification when something breaks and one when it recovers.
 
+The run only stages its Pushover summary in `.tmp-check/notification.json`; a separate step sends
+it with `xpath-checker notify-send` **after** the snapshots were pushed. If the push fails, nothing
+is sent, and the next run reports the same changes exactly once.
+
 ## Tests and CI
 
 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs on every push and on every pull
-request: `ruff format --check .`, `ruff check .` and `pytest` against Python 3.12, installed with
+request: `ruff format --check .`, `ruff check .` and `pytest` against Python 3.12, 3.13 and 3.14,
+installed with
 the pinned versions from `constraints.txt`. The badge at the top of this file shows the result.
 
 Run the same three commands locally before opening a pull request:
@@ -315,6 +325,7 @@ Notification behaviour:
 - Removals are omitted unless `notify_removals: true`.
 - Failures are announced on the transition `ok → error`, recoveries on `error → ok`; a permanently
   broken site does not notify on every run.
+- In GitHub Actions the summary is sent only after the new snapshots were pushed (see above).
 - Delivery is retried up to three times on transient errors (5xx, 429, network), so a short Pushover
   outage does not swallow the summary.
 - Pushover's free tier allows 10,000 messages per month for your account, far more than one message
@@ -346,7 +357,10 @@ https://<user>.github.io/<repo>/feeds/<slug>.xml       # one feed per site
 
 Feed semantics:
 
-- One entry per change, with the item title, item link and the watch name as the category.
+- One entry per change, with the item title, item link and the watch name as the category. The
+  description names the change type, the previous title of a renamed item and a short text
+  excerpt of the item.
+- The channel language is `en` unless the site sets `language`.
 - The `guid` is a deterministic hash of site, watch, change type, item ID and content hash. Running
   the same detection twice never creates duplicate entries.
 - Entries are immutable: a modification adds a new entry and leaves the old one untouched.
@@ -356,8 +370,10 @@ Feed semantics:
 
 ## Exit codes and failure handling
 
-- Exit code `0`: every site was checked (including "no changes" and "no secrets configured").
-- Exit code `1`: at least one site failed — a fetch error, an unparsable page, an invalid
+- Exit code `0`: every site was checked (including "no changes" and "no secrets configured"), or
+  the only failing sites were already failing in the previous run.
+- Exit code `1`: at least one site **started** failing in this run (with `--fail-on any`: at least
+  one site failed at all) — a fetch error, an unparsable page, an invalid
   configuration, a watch that matched zero elements, a snapshot the plausibility guard refused, an
   unreadable feed or state file, or an unexpected error inside one site. A failure while writing
   `docs/index.html` also fails the run.
@@ -372,7 +388,9 @@ Feed semantics:
 ```bash
 xpath-checker run [--sites-dir PATH] [--state-dir PATH] [--docs-dir PATH]
                   [--site SLUG ...] [--dry-run] [--no-notify]
+                  [--notification-file PATH] [--fail-on new|any]
 xpath-checker validate [--sites-dir PATH] [--fetch]
+xpath-checker notify-send PATH
 xpath-checker notify-test [--title TEXT] [--message TEXT] [--url URL]
 xpath-checker init SLUG --url URL [--sites-dir PATH] [--force]
 ```
@@ -380,11 +398,17 @@ xpath-checker init SLUG --url URL [--sites-dir PATH] [--force]
 - `run` — check all configured sites once.
 - `validate` — check the configuration files only; with `--fetch`, also fetch every page and report
   how many items each watch matches.
+- `notify-send` — send a summary staged by `run --notification-file`, then delete the file; does
+  nothing when the file does not exist.
 - `notify-test` — send one Pushover message to verify credentials and connectivity; exits non-zero
   when the secrets are missing or Pushover rejects the message.
 - `init` — write a commented starter configuration file.
 - `--dry-run` — fetch and diff, print the result, write nothing, notify nobody.
 - `--site` — restrict a run to specific slugs (repeatable).
+- `--notification-file` — stage the Pushover summary in a file instead of sending it.
+- `--fail-on` — `new` (default) exits 1 only for sites that start failing; `any` for every
+  failing site, so a permanently broken site keeps the run red.
+- Sites on the same host are fetched at least one second apart; different hosts are not delayed.
 
 ### Environment variables
 
