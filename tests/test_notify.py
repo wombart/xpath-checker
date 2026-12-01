@@ -76,6 +76,18 @@ def test_errors_and_recoveries_are_announced() -> None:
     assert "ok again: Other" in message
 
 
+def test_failures_cut_by_the_length_limit_are_counted() -> None:
+    errors = [f"Site {index}: " + "x" * 150 for index in range(10)]
+
+    composed = compose(changes=[], errors=errors, recoveries=[])
+
+    assert composed is not None
+    _title, message = composed
+    assert len(message) <= MAX_MESSAGE_CHARS
+    shown = message.count("\n! ") + message.startswith("! ")
+    assert message.endswith(f"…+{10 - shown} more failed site(s)")
+
+
 def test_send_posts_a_summary_to_pushover(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: dict[str, object] = {}
 

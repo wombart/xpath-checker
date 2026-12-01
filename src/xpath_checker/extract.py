@@ -68,8 +68,15 @@ def _parse_feed(page: str) -> etree._Element:
     return root
 
 
-def extract_items(tree: etree._Element, watch: Watch, site: Site) -> tuple[list[Item], list[str]]:
-    """Return the watch's items plus warnings about ambiguous identities."""
+def extract_items(
+    tree: etree._Element, watch: Watch, site: Site, *, page_url: str | None = None
+) -> tuple[list[Item], list[str]]:
+    """Return the watch's items plus warnings about ambiguous identities.
+
+    `page_url` is the final URL after redirects; relative links resolve against it
+    (or the document's `<base href>`), falling back to the configured site URL.
+    """
+    base_url = document_base(tree, page_url or site.url)
     nodes = tree.xpath(watch.xpath)
     elements = [node for node in nodes if isinstance(node, etree._Element)]
     if len(elements) != len(nodes):
@@ -88,7 +95,7 @@ def extract_items(tree: etree._Element, watch: Watch, site: Site) -> tuple[list[
         title = _first_string(element, watch.title_xpath) if watch.title_xpath else ""
         link = _first_string(element, watch.link_xpath) if watch.link_xpath else None
         if link:
-            link = urljoin(site.url, link)
+            link = urljoin(base_url, link)
         drafts.append((raw_id, content_hash, title or raw_id or "", link))
 
     id_counts = Counter(raw_id for raw_id, *_ in drafts if raw_id)
@@ -111,6 +118,14 @@ def extract_items(tree: etree._Element, watch: Watch, site: Site) -> tuple[list[
         seen.add(item_id)
         items.append(Item(id=item_id, hash=content_hash, title=title, link=link))
     return items, warnings
+
+
+def document_base(tree: etree._Element, page_url: str) -> str:
+    """The URL relative links resolve against: `<base href>` if present, else the page."""
+    hrefs = tree.xpath("/html/head/base/@href")
+    if hrefs and str(hrefs[0]).strip():
+        return urljoin(page_url, str(hrefs[0]).strip())
+    return page_url
 
 
 def _content_hash(element: etree._Element, watch: Watch) -> str:

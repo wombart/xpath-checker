@@ -25,6 +25,23 @@ def test_init_writes_a_configuration_that_validates(tmp_path: Path) -> None:
     assert "main" in site.watches
 
 
+@pytest.mark.parametrize(
+    ("slug", "url", "expected"),
+    [
+        ("My Site!", "https://example.com/", "slug"),
+        ("demo", "example.com/news", "--url"),
+    ],
+)
+def test_init_rejects_invalid_slug_or_url(
+    tmp_path: Path, slug: str, url: str, expected: str
+) -> None:
+    result = CliRunner().invoke(main, ["init", slug, "--url", url, "--sites-dir", str(tmp_path)])
+
+    assert result.exit_code != 0
+    assert expected in _output(result)
+    assert not list(tmp_path.iterdir())
+
+
 def test_init_refuses_to_overwrite_without_force(tmp_path: Path) -> None:
     (tmp_path / "demo.yml").write_text("url: https://example.com/\n", encoding="utf-8")
 

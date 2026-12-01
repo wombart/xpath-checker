@@ -40,6 +40,19 @@ def test_extracts_ids_titles_and_absolute_links() -> None:
     assert items[0].link == "https://example.com/news/one"
 
 
+def test_base_href_overrides_the_page_url_for_links() -> None:
+    page = (
+        '<html><head><base href="https://cdn.example.org/x/"></head><body>'
+        '<article><a href="one"><h3>One</h3></a></article></body></html>'
+    )
+
+    items, _warnings = extract_items(
+        parse_document(page), _watch(), _site(), page_url="https://example.com/moved"
+    )
+
+    assert items[0].link == "https://cdn.example.org/x/one"
+
+
 def test_normalization_ignores_insignificant_whitespace() -> None:
     assert normalize("  First \n\t item ") == "First item"
 

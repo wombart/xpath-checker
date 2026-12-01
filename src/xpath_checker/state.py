@@ -20,7 +20,9 @@ class SiteState:
     """Everything remembered about one site between runs.
 
     Deliberately free of timestamps: an unchanged site must produce byte-identical
-    state, otherwise every scheduled run would commit a no-op diff.
+    state, otherwise every scheduled run would commit a no-op diff. For the same
+    reason `consecutive_failures` is only written when a site enters the error
+    state, so it is effectively 1 while failing and 0 otherwise.
     """
 
     slug: str

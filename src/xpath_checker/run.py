@@ -118,11 +118,11 @@ def _check_site(
         return _record_failure(site.slug, site.name, state_dir, str(exc), dry_run=dry_run)
 
     try:
-        _, html_text = fetch.fetch_site(site)
+        final_url, html_text = fetch.fetch_site(site)
         tree = extract.parse_document(html_text)
         snapshots: dict[str, list[extract.Item]] = {}
         for watch in site.watches.values():
-            items, warnings = extract.extract_items(tree, watch, site)
+            items, warnings = extract.extract_items(tree, watch, site, page_url=final_url)
             for warning in warnings:
                 print(f"warning: {site.slug}: {warning}", file=sys.stderr)
             snapshots[watch.name] = items
@@ -201,15 +201,23 @@ def _record_failure(
     state_path = state_dir / f"{slug}.json"
     try:
         previous = state.load_state(state_path)
-    except state.StateError:
-        previous = None
+    except state.StateError as exc:
+        # Never overwrite an unreadable state file: it may hold a fixable baseline
+        # (e.g. merge conflict markers) that a fresh empty state would destroy.
+        if str(exc) not in message:
+            message = f"{message}; {exc}"
+        return SiteResult(slug=slug, name=name, status="error", error=message, transition="failed")
 
     transition = "failed" if previous is None or previous.status != "error" else None
     if transition and not dry_run and config.SLUG_RE.match(slug):
         current = previous or state.SiteState(slug=slug)
         current.status = "error"
         current.consecutive_failures += 1
-        state.save_state(state_path, current)
+        try:
+            state.save_state(state_path, current)
+        except OSError as exc:
+            print(f"error: {slug}: cannot write state: {exc}", file=sys.stderr)
+            message = f"{message}; cannot write state: {exc}"
 
     return SiteResult(slug=slug, name=name, status="error", error=message, transition=transition)
 
