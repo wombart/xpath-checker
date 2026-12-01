@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from xpath_checker import extract, fetch, index
+from xpath_checker import extract, fetch, index, state
 from xpath_checker.run import run
 
 SITE_YML = """
@@ -330,3 +330,52 @@ def test_index_failure_makes_the_run_fail(
 
     assert _run(tmp_path) == 1
     assert "cannot write the index page" in capsys.readouterr().err
+
+
+def test_unreadable_state_is_reported_and_left_untouched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    state_path = tmp_path / "state" / "demo.json"
+    state_path.parent.mkdir()
+    corrupt = '<<<<<<< HEAD\n{"version": 1}\n'
+    state_path.write_text(corrupt, encoding="utf-8")
+
+    assert _run(tmp_path) == 1
+    assert _run(tmp_path) == 1
+
+    assert state_path.read_text(encoding="utf-8") == corrupt
+    assert "cannot read state" in capsys.readouterr().err
+
+
+def test_state_write_failure_does_not_stop_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sites = _prepare(tmp_path, monkeypatch)
+    (sites / "broken.yml").write_text("url: not-a-url\nwatches:\n  main:\n    xpath: //a\n")
+
+    def broken(*args: object, **kwargs: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(state, "save_state", broken)
+
+    assert _run(tmp_path) == 1
+
+    error = capsys.readouterr().err
+    assert "broken: FAILED" in error
+    assert "cannot write state: disk full" in error
+    assert "demo: FAILED" in error
+
+
+def test_links_resolve_against_the_final_url_after_redirects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        fetch, "fetch_site", lambda site, **kwargs: ("https://www.example.org/de/news", PAGE_V1)
+    )
+
+    assert _run(tmp_path) == 0
+
+    stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
+    assert stored["watches"]["main"]["/n/one"]["link"] == "https://www.example.org/n/one"

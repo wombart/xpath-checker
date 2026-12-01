@@ -106,7 +106,7 @@ watches:                               # required, at least one
 | `watches.<name>.xpath` | yes      | —        | Selects the elements to track; must return elements, not attributes or text         |
 | `id_xpath`             | no       | —        | Relative XPath whose value identifies an item across runs (e.g. `@href`)            |
 | `title_xpath`          | no       | —        | Relative XPath for the feed entry title                                             |
-| `link_xpath`           | no       | —        | Relative XPath for the feed entry link; resolved against `url`                      |
+| `link_xpath`           | no       | —        | Relative XPath for the feed entry link; resolved against the final page URL / `<base>` |
 | `exclude_xpath`        | no       | `[]`     | One XPath or a list of XPaths whose subtrees are ignored when comparing content     |
 | `compare`              | no       | `[text]` | `text` compares normalized text, `links` also compares descendant `href` values     |
 | `ignore_removals`      | no       | `false`  | Drop removals entirely: no feed entry, no snapshot entry, no notification           |

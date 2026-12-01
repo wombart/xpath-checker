@@ -5,11 +5,12 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
 import click
 
 from . import __version__, extract, fetch, notify
-from .config import load_sites
+from .config import SLUG_RE, load_sites
 from .run import run as run_checks
 
 SITES_DIR = click.Path(file_okay=False, path_type=Path)
@@ -91,10 +92,10 @@ def validate_command(sites_dir: Path, do_fetch: bool) -> None:
             click.echo(f"ok: {site.slug} ({len(site.watches)} watch(es))")
             continue
         try:
-            _, html_text = fetch.fetch_site(site)
+            final_url, html_text = fetch.fetch_site(site)
             tree = extract.parse_document(html_text)
             for watch in site.watches.values():
-                items, warnings = extract.extract_items(tree, watch, site)
+                items, warnings = extract.extract_items(tree, watch, site, page_url=final_url)
                 click.echo(f"ok: {site.slug}/{watch.name} matched {len(items)} item(s)")
                 for warning in warnings:
                     click.echo(f"warning: {site.slug}: {warning}", err=True)
@@ -141,6 +142,12 @@ def notify_test_command(title: str, message: str | None, url: str | None) -> Non
 @click.option("--force", is_flag=True, help="Overwrite an existing configuration file.")
 def init_command(slug: str, url: str, sites_dir: Path, force: bool) -> None:
     """Write a starter configuration file for SLUG."""
+    if not SLUG_RE.match(slug):
+        raise SystemExit(
+            f"error: slug {slug!r} must consist of lowercase letters, digits and dashes"
+        )
+    if urlparse(url).scheme not in {"http", "https"} or not urlparse(url).netloc:
+        raise SystemExit(f"error: --url {url!r} must be an absolute http(s) URL")
     path = sites_dir / f"{slug}.yml"
     if path.exists() and not force:
         raise SystemExit(f"error: {path} already exists (use --force to overwrite)")
