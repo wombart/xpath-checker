@@ -1,7 +1,13 @@
 import pytest
 
 from xpath_checker.config import Site, Watch
-from xpath_checker.extract import ExtractError, extract_items, normalize, parse_document
+from xpath_checker.extract import (
+    EXCERPT_CHARS,
+    ExtractError,
+    extract_items,
+    normalize,
+    parse_document,
+)
 
 LIST_PAGE = """
 <html><body>
@@ -79,6 +85,31 @@ def test_duplicate_ids_fall_back_to_content_hash_with_warning() -> None:
     assert all(item.id.startswith("content:") for item in items)
     assert len(items) == 2
     assert any("appears 2 times" in warning for warning in warnings)
+
+
+def test_identical_items_without_id_are_kept_apart_by_position() -> None:
+    page = """
+    <html><body>
+    <article><h3>Sold out</h3></article>
+    <article><h3>Sold out</h3></article>
+    <article><h3>Sold out</h3></article>
+    </body></html>
+    """
+    items, warnings = extract_items(parse_document(page), _watch(id_xpath=None), _site())
+
+    first = items[0].id
+    assert [item.id for item in items] == [first, f"{first}#2", f"{first}#3"]
+    assert any("3 items share identical content" in warning for warning in warnings)
+
+
+def test_items_carry_a_clipped_text_excerpt() -> None:
+    page = "<html><body><article><h3>One</h3><p>" + "word " * 100 + "</p></article></body></html>"
+
+    item = _items(page, _watch(id_xpath=None))[0]
+
+    assert item.excerpt.startswith("One word word")
+    assert len(item.excerpt) <= EXCERPT_CHARS
+    assert item.excerpt.endswith("…")
 
 
 def test_compare_links_detects_href_changes() -> None:

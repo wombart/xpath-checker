@@ -128,3 +128,24 @@ def test_notify_test_reports_pushover_rejections(monkeypatch: pytest.MonkeyPatch
 
     assert result.exit_code == 1
     assert "HTTP 400" in _output(result)
+
+
+def test_notify_send_delivers_a_staged_summary_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pending = tmp_path / "pending.json"
+    notify.write_pending(pending, "xpath-checker: 1 added", "Demo\n  main: 1 added", None)
+    sent: list[tuple[str, str]] = []
+
+    def fake_notify(title: str, message: str, url: str | None) -> bool:
+        sent.append((title, message))
+        return True
+
+    monkeypatch.setattr(notify, "notify_from_env", fake_notify)
+
+    first = CliRunner().invoke(main, ["notify-send", str(pending)])
+    second = CliRunner().invoke(main, ["notify-send", str(pending)])
+
+    assert (first.exit_code, second.exit_code) == (0, 0)
+    assert sent == [("xpath-checker: 1 added", "Demo\n  main: 1 added")]
+    assert "nothing to send" in _output(second)

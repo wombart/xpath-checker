@@ -10,6 +10,11 @@ class ImplausibleSnapshot(Exception):
     """Raised when an item count is too far from the previous snapshot to be trusted."""
 
 
+# Ratio guards ignore count changes up to this many items: on small lists a single
+# added or removed entry is already a huge ratio, but never a sign of a broken selector.
+RATIO_GRACE_ITEMS = 3
+
+
 def check(watch: Watch, previous: dict[str, dict], current: list[Item], *, slug: str) -> None:
     """Raise when the current snapshot is implausible; report nothing otherwise."""
     found = len(current)
@@ -20,7 +25,7 @@ def check(watch: Watch, previous: dict[str, dict], current: list[Item], *, slug:
         )
 
     before = len(previous)
-    if before == 0:
+    if before == 0 or abs(found - before) <= RATIO_GRACE_ITEMS:
         return
 
     dropped = (before - found) / before

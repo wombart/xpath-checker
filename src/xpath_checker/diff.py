@@ -21,6 +21,8 @@ class Change:
     title: str
     link: str | None
     content_hash: str
+    excerpt: str = ""
+    previous_title: str | None = None
 
 
 def diff_watch(watch: Watch, previous: dict[str, dict], current: list[Item]) -> list[Change]:
@@ -33,7 +35,9 @@ def diff_watch(watch: Watch, previous: dict[str, dict], current: list[Item]) -> 
         if stored is None:
             changes.append(_from_item(watch, "added", item))
         elif stored.get("hash") != item.hash:
-            changes.append(_from_item(watch, "modified", item))
+            old_title = str(stored.get("title") or "")
+            renamed = old_title if old_title and old_title != (item.title or item.id) else None
+            changes.append(_from_item(watch, "modified", item, previous_title=renamed))
 
     if not watch.ignore_removals:
         for item_id in sorted(previous):
@@ -60,7 +64,9 @@ def is_reportable(watch: Watch, change: Change) -> bool:
     return True
 
 
-def _from_item(watch: Watch, change_type: ChangeType, item: Item) -> Change:
+def _from_item(
+    watch: Watch, change_type: ChangeType, item: Item, *, previous_title: str | None = None
+) -> Change:
     return Change(
         watch=watch.name,
         type=change_type,
@@ -68,4 +74,6 @@ def _from_item(watch: Watch, change_type: ChangeType, item: Item) -> Change:
         title=item.title or item.id,
         link=item.link,
         content_hash=item.hash,
+        excerpt=item.excerpt,
+        previous_title=previous_title,
     )

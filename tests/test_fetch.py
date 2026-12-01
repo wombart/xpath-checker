@@ -3,6 +3,7 @@ import codecs
 import httpx
 import pytest
 
+from xpath_checker import fetch
 from xpath_checker.config import Site
 from xpath_checker.fetch import MAX_RETRY_AFTER_SECONDS, FetchError, decode_body, fetch_site
 
@@ -129,7 +130,7 @@ def test_retry_after_is_capped() -> None:
 
 def test_unparseable_retry_after_falls_back_to_backoff() -> None:
     responses = [
-        httpx.Response(503, headers={"retry-after": "Wed, 21 Oct 2015 07:28:00 GMT"}),
+        httpx.Response(503, headers={"retry-after": "soon"}),
         httpx.Response(200, text="ok"),
     ]
     waits: list[float] = []
@@ -137,6 +138,56 @@ def test_unparseable_retry_after_falls_back_to_backoff() -> None:
     fetch_site(SITE, client=_client(lambda request: responses.pop(0)), sleep=waits.append)
 
     assert waits == [1.0]
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ("Wed, 21 Oct 2015 07:28:00 GMT", 0.0),
+        ("Fri, 01 Jan 2100 00:00:00 GMT", MAX_RETRY_AFTER_SECONDS),
+    ],
+)
+def test_retry_after_accepts_http_dates(header: str, expected: float) -> None:
+    responses = [
+        httpx.Response(503, headers={"retry-after": header}),
+        httpx.Response(200, text="ok"),
+    ]
+    waits: list[float] = []
+
+    fetch_site(SITE, client=_client(lambda request: responses.pop(0)), sleep=waits.append)
+
+    assert waits == [expected]
+
+
+def test_oversized_response_is_rejected_without_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(fetch, "MAX_BODY_BYTES", 10)
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(200, content=b"x" * 11)
+
+    with pytest.raises(FetchError, match="exceeds 10 bytes"):
+        fetch_site(SITE, client=_client(handler), sleep=lambda _seconds: None)
+
+    assert len(calls) == 1
+
+
+def test_decode_body_recognises_a_utf32_bom() -> None:
+    assert decode_body("Grüße".encode("utf-32")) == "Grüße"
+
+
+def test_accepts_feed_content_types() -> None:
+    seen: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["accept"] = request.headers["accept"]
+        return httpx.Response(200, text="ok")
+
+    fetch_site(SITE, client=_client(handler), sleep=lambda _seconds: None)
+
+    assert "application/rss+xml" in seen["accept"]
+    assert "application/atom+xml" in seen["accept"]
 
 
 def test_error_names_the_responding_server() -> None:
