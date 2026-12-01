@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from xpath_checker import extract, fetch, index, state
+from xpath_checker import extract, fetch, index, notify, state
 from xpath_checker.run import run
 
 SITE_YML = """
@@ -32,6 +32,7 @@ PAGE_MANY = """<html><body>
 <article><a href="/n/b"><h3>B</h3></a></article>
 <article><a href="/n/c"><h3>C</h3></a></article>
 <article><a href="/n/d"><h3>D</h3></a></article>
+<article><a href="/n/e"><h3>E</h3></a></article>
 </body></html>
 """
 
@@ -55,14 +56,15 @@ def _fail(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fetch, "fetch_site", boom)
 
 
-def _run(tmp_path: Path, *, dry_run: bool = False) -> int:
+def _run(tmp_path: Path, *, dry_run: bool = False, **options: object) -> int:
+    settings: dict[str, object] = {"notifications": False, "sleep": lambda _seconds: None}
+    settings.update(options)
     return run(
         sites_dir=tmp_path / "sites",
         state_dir=tmp_path / "state",
         docs_dir=tmp_path / "docs",
         dry_run=dry_run,
-        notifications=False,
-        sleep=lambda _seconds: None,
+        **settings,  # type: ignore[arg-type]
     )
 
 
@@ -147,7 +149,7 @@ def test_repeated_failure_does_not_rewrite_state(
     state_path = tmp_path / "state" / "demo.json"
     after_first_failure = state_path.read_bytes()
 
-    assert _run(tmp_path) == 1
+    assert _run(tmp_path) == 0  # still failing, but not newly: fail_on="new"
 
     assert state_path.read_bytes() == after_first_failure
 
@@ -240,7 +242,7 @@ def test_implausible_drop_fails_without_publishing_removals(
     assert _run(tmp_path) == 1
 
     error = capsys.readouterr().err
-    assert "dropped from 4 to 1" in error
+    assert "dropped from 5 to 1" in error
     assert "max_drop_ratio" in error
     assert feed_path.read_bytes() == feed_before
     stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
@@ -258,7 +260,7 @@ def test_implausible_growth_fails(
 
     assert _run(tmp_path) == 1
 
-    assert "grew from 1 to 4" in capsys.readouterr().err
+    assert "grew from 1 to 5" in capsys.readouterr().err
 
 
 def test_guard_can_be_relaxed_per_watch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -379,3 +381,57 @@ def test_links_resolve_against_the_final_url_after_redirects(
 
     stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
     assert stored["watches"]["main"]["/n/one"]["link"] == "https://www.example.org/n/one"
+
+
+def test_fail_on_any_keeps_failing_while_a_site_stays_down(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    _run(tmp_path)
+    _fail(monkeypatch)
+
+    assert _run(tmp_path) == 1
+    assert _run(tmp_path) == 0
+    assert _run(tmp_path, fail_on="any") == 1
+
+
+def test_notification_file_stages_the_summary_instead_of_sending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    pending = tmp_path / "pending.json"
+    sent: list[str] = []
+    monkeypatch.setattr(notify, "notify_from_env", lambda title, *args: sent.append(title))
+    _run(tmp_path, notifications=True, notification_file=pending)
+    _serve(monkeypatch, PAGE_V2)
+
+    _run(tmp_path, notifications=True, notification_file=pending)
+
+    assert sent == []
+    assert notify.read_pending(pending)[0] == "xpath-checker: 1 added"  # type: ignore[index]
+
+    _run(tmp_path, notifications=True, notification_file=pending)
+
+    assert not pending.exists()  # nothing new: a stale summary must not be sent later
+
+
+def test_politeness_delay_only_applies_to_the_same_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sites = _prepare(tmp_path, monkeypatch)
+    (sites / "same-host.yml").write_text(SITE_YML, encoding="utf-8")
+    (sites / "other-host.yml").write_text(
+        SITE_YML.replace("example.com", "example.org"), encoding="utf-8"
+    )
+    waits: list[float] = []
+
+    run(
+        sites_dir=sites,
+        state_dir=tmp_path / "state",
+        docs_dir=tmp_path / "docs",
+        notifications=False,
+        sleep=waits.append,
+        clock=lambda: 100.0,
+    )
+
+    assert waits == [1.0]

@@ -52,6 +52,19 @@ def main() -> None:
 @click.option("--site", "site_filter", multiple=True, help="Only check this site slug.")
 @click.option("--dry-run", is_flag=True, help="Fetch and diff without writing files or notifying.")
 @click.option("--no-notify", is_flag=True, help="Never send Pushover messages.")
+@click.option(
+    "--notification-file",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Write the Pushover summary to this file instead of sending it (see notify-send).",
+)
+@click.option(
+    "--fail-on",
+    type=click.Choice(["new", "any"]),
+    default="new",
+    show_default=True,
+    help="Exit 1 only for sites that start failing in this run, or for any failing site.",
+)
 def run_command(
     sites_dir: Path,
     state_dir: Path,
@@ -59,6 +72,8 @@ def run_command(
     site_filter: tuple[str, ...],
     dry_run: bool,
     no_notify: bool,
+    notification_file: Path | None,
+    fail_on: str,
 ) -> None:
     """Check every configured site once."""
     code = run_checks(
@@ -68,8 +83,27 @@ def run_command(
         only=site_filter,
         dry_run=dry_run,
         notifications=not no_notify,
+        notification_file=notification_file,
+        fail_on="any" if fail_on == "any" else "new",
     )
     raise SystemExit(code)
+
+
+@main.command("notify-send")
+@click.argument("path", type=click.Path(dir_okay=False, path_type=Path))
+def notify_send_command(path: Path) -> None:
+    """Send a summary staged by `run --notification-file`, then delete it."""
+    try:
+        pending = notify.read_pending(path)
+    except notify.NotifyError as exc:
+        click.echo(f"error: {exc}", err=True)
+        raise SystemExit(1) from exc
+    if pending is None:
+        click.echo("nothing to send")
+        return
+    title, message, url = pending
+    if notify.notify_from_env(title, message, url):
+        path.unlink(missing_ok=True)
 
 
 @main.command("validate")

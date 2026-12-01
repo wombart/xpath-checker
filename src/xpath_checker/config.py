@@ -15,6 +15,7 @@ from lxml import etree
 from . import PROJECT_URL, __version__
 
 DEFAULT_TIMEOUT = 30.0
+DEFAULT_LANGUAGE = "en"
 DEFAULT_COMPARE = ("text",)
 DEFAULT_MIN_ITEMS = 1
 DEFAULT_MAX_DROP_RATIO = 0.5
@@ -22,8 +23,13 @@ DEFAULT_MAX_GROWTH_RATIO = 1.0
 COMPARE_MODES = frozenset({"text", "links"})
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+LANGUAGE_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$")
+ACCEPT = (
+    "text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,"
+    "application/xml;q=0.9,*/*;q=0.8"
+)
 
-TOP_LEVEL_KEYS = frozenset({"name", "url", "timeout", "headers", "watches"})
+TOP_LEVEL_KEYS = frozenset({"name", "url", "timeout", "headers", "language", "watches"})
 WATCH_KEYS = frozenset(
     {
         "xpath",
@@ -73,13 +79,14 @@ class Site:
     watches: Mapping[str, Watch]
     timeout: float = DEFAULT_TIMEOUT
     headers: Mapping[str, str] = field(default_factory=dict)
+    language: str = DEFAULT_LANGUAGE
     source: Path | None = None
 
     @property
     def request_headers(self) -> dict[str, str]:
         headers = {
             "User-Agent": f"xpath-checker/{__version__} (+{PROJECT_URL})",
-            "Accept": "text/html,application/xhtml+xml",
+            "Accept": ACCEPT,
         }
         headers.update(self.headers)
         return headers
@@ -128,6 +135,10 @@ def load_site(path: Path) -> Site:
         if not isinstance(key, str) or not isinstance(value, str):
             raise ConfigError(f"{where}: header {key!r} must map a string to a string")
 
+    language = raw.get("language", DEFAULT_LANGUAGE)
+    if not isinstance(language, str) or not LANGUAGE_RE.match(language):
+        raise ConfigError(f"{where}: 'language' must be a language tag such as 'en' or 'de-DE'")
+
     raw_watches = raw.get("watches")
     if not isinstance(raw_watches, dict) or not raw_watches:
         raise ConfigError(f"{where}: 'watches' must be a non-empty mapping")
@@ -148,6 +159,7 @@ def load_site(path: Path) -> Site:
         watches=watches,
         timeout=float(timeout),
         headers=dict(headers),
+        language=language,
         source=path,
     )
 

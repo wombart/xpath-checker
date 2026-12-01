@@ -7,7 +7,7 @@ import hashlib
 import re
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urljoin
 
 from lxml import etree
@@ -21,6 +21,7 @@ FEED_DOCUMENT_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 XML_DECLARATION_RE = re.compile(r"^\s*<\?xml[^>]*\?>", re.IGNORECASE)
+EXCERPT_CHARS = 280
 
 
 class ExtractError(Exception):
@@ -35,6 +36,8 @@ class Item:
     hash: str
     title: str
     link: str | None
+    # Published in the feed only; kept out of the state so snapshots stay small.
+    excerpt: str = field(default="", compare=False)
 
     def as_state(self) -> dict[str, str | None]:
         return {"hash": self.hash, "title": self.title, "link": self.link}
@@ -88,15 +91,15 @@ def extract_items(
         raise ExtractError(f"watch '{watch.name}': selector {watch.xpath!r} matched 0 elements")
 
     warnings: list[str] = []
-    drafts: list[tuple[str | None, str, str, str | None]] = []
+    drafts: list[tuple[str | None, str, str, str | None, str]] = []
     for element in elements:
-        content_hash = _content_hash(element, watch)
+        content_hash, text = _content(element, watch)
         raw_id = _first_string(element, watch.id_xpath) if watch.id_xpath else None
         title = _first_string(element, watch.title_xpath) if watch.title_xpath else ""
         link = _first_string(element, watch.link_xpath) if watch.link_xpath else None
         if link:
             link = urljoin(base_url, link)
-        drafts.append((raw_id, content_hash, title or raw_id or "", link))
+        drafts.append((raw_id, content_hash, title or raw_id or "", link, _excerpt(text)))
 
     id_counts = Counter(raw_id for raw_id, *_ in drafts if raw_id)
     duplicates = {raw_id for raw_id, count in id_counts.items() if count > 1}
@@ -107,17 +110,40 @@ def extract_items(
         )
 
     items: list[Item] = []
-    seen: set[str] = set()
-    for raw_id, content_hash, title, link in drafts:
-        if raw_id and raw_id in duplicates:
-            item_id = f"content:{content_hash[:16]}"
-        else:
-            item_id = raw_id or f"content:{content_hash[:16]}"
-        if item_id in seen:
-            continue
-        seen.add(item_id)
-        items.append(Item(id=item_id, hash=content_hash, title=title, link=link))
+    occurrences: Counter[str] = Counter()
+    for raw_id, content_hash, title, link, excerpt in drafts:
+        unique_id = raw_id if raw_id and raw_id not in duplicates else None
+        base_id = unique_id or f"content:{content_hash[:16]}"
+        occurrences[base_id] += 1
+        count = occurrences[base_id]
+        item_id = base_id if count == 1 else f"{base_id}#{count}"
+        items.append(Item(id=item_id, hash=content_hash, title=title, link=link, excerpt=excerpt))
+
+    for base_id, count in occurrences.items():
+        if count > 1:
+            warnings.append(
+                f"watch '{watch.name}': {count} items share identical content ({base_id}); "
+                "they are told apart by position, so reordering them may show as changes"
+            )
     return items, warnings
+
+
+def _content(element: etree._Element, watch: Watch) -> tuple[str, str]:
+    """The item's content hash plus its normalized text (after `exclude_xpath`)."""
+    content = _without_excluded(element, watch)
+    text = normalize(" ".join(content.itertext()))
+    parts: list[str] = []
+    if "text" in watch.compare:
+        parts.append(text)
+    if "links" in watch.compare:
+        parts.extend(normalize(href) for href in content.xpath(".//a/@href"))
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest(), text
+
+
+def _excerpt(text: str) -> str:
+    if len(text) <= EXCERPT_CHARS:
+        return text
+    return text[: EXCERPT_CHARS - 1].rstrip() + "…"
 
 
 def document_base(tree: etree._Element, page_url: str) -> str:
@@ -126,16 +152,6 @@ def document_base(tree: etree._Element, page_url: str) -> str:
     if hrefs and str(hrefs[0]).strip():
         return urljoin(page_url, str(hrefs[0]).strip())
     return page_url
-
-
-def _content_hash(element: etree._Element, watch: Watch) -> str:
-    content = _without_excluded(element, watch)
-    parts: list[str] = []
-    if "text" in watch.compare:
-        parts.append(normalize(" ".join(content.itertext())))
-    if "links" in watch.compare:
-        parts.extend(normalize(href) for href in content.xpath(".//a/@href"))
-    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
 def _without_excluded(element: etree._Element, watch: Watch) -> etree._Element:

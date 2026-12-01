@@ -9,12 +9,16 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlparse
 
 from . import config, diff, extract, feed, fetch, index, notify, plausibility, state
 
 POLITENESS_DELAY_SECONDS = 1.0
 
 Sleep = Callable[[float], None]
+Clock = Callable[[], float]
+FailOn = Literal["new", "any"]
 
 
 @dataclass
@@ -43,9 +47,16 @@ def run(
     only: Iterable[str] = (),
     dry_run: bool = False,
     notifications: bool = True,
+    notification_file: Path | None = None,
+    fail_on: FailOn = "new",
     sleep: Sleep = time.sleep,
+    clock: Clock = time.monotonic,
 ) -> int:
-    """Check every configured site and return the process exit code."""
+    """Check every configured site and return the process exit code.
+
+    With `fail_on="new"` only sites that start failing in this run (or local write
+    errors) make the exit code non-zero; `"any"` also counts sites that keep failing.
+    """
     if not sites_dir.is_dir():
         print(f"error: sites directory '{sites_dir}' not found", file=sys.stderr)
         return 2
@@ -70,9 +81,13 @@ def run(
         for slug, error in config_errors
     ]
 
-    for position, site in enumerate(sites):
-        if position and not dry_run:
-            sleep(POLITENESS_DELAY_SECONDS)
+    last_request: dict[str, float] = {}
+    for site in sites:
+        host = (urlparse(site.url).hostname or "").lower()
+        if host in last_request and not dry_run:
+            wait = POLITENESS_DELAY_SECONDS - (clock() - last_request[host])
+            if wait > 0:
+                sleep(wait)
         try:
             results.append(
                 _check_site(site, state_dir=state_dir, docs_dir=docs_dir, now=now, dry_run=dry_run)
@@ -88,6 +103,7 @@ def run(
                     dry_run=dry_run,
                 )
             )
+        last_request[host] = clock()
 
     run_failed = False
     if not dry_run:
@@ -99,11 +115,12 @@ def run(
 
     failures = 0
     for result in results:
-        failures += result.status == "error"
+        if result.status == "error" and (fail_on == "any" or result.transition == "failed"):
+            failures += 1
         _print_result(result, dry_run=dry_run)
 
     if notifications:
-        _notify(results, dry_run=dry_run)
+        run_failed |= not _notify(results, dry_run=dry_run, notification_file=notification_file)
 
     return 1 if failures or run_failed else 0
 
@@ -175,7 +192,8 @@ def _check_site(
         print(f"error: {site.slug}: {exc}", file=sys.stderr)
         result.status = "error"
         result.error = str(exc)
-        result.transition = result.transition or "failed"
+        # A local write error always needs attention, even right after a recovery.
+        result.transition = "failed"
     return result
 
 
@@ -238,7 +256,10 @@ def _print_result(result: SiteResult, *, dry_run: bool) -> None:
         print(f"  {change.type[0].upper()} {change.watch}: {change.title}")
 
 
-def _notify(results: list[SiteResult], *, dry_run: bool) -> None:
+def _notify(
+    results: list[SiteResult], *, dry_run: bool, notification_file: Path | None = None
+) -> bool:
+    """Send (or stage) the run summary; False only when staging it failed."""
     changes = [
         notify.SiteChange(site=result.name, watch=change.watch, change=change)
         for result in results
@@ -254,10 +275,21 @@ def _notify(results: list[SiteResult], *, dry_run: bool) -> None:
 
     composed = notify.compose(changes=changes, errors=errors, recoveries=recoveries)
     if composed is None:
-        return
+        if notification_file is not None and not dry_run:
+            notification_file.unlink(missing_ok=True)
+        return True
     title, message = composed
     if dry_run:
         print(f"[dry-run] would send Pushover message '{title}':")
         print(message)
-        return
+        return True
+    if notification_file is not None:
+        try:
+            notify.write_pending(notification_file, title, message, pages_url)
+        except OSError as exc:
+            print(f"error: cannot write notification file: {exc}", file=sys.stderr)
+            return False
+        print(f"notice: staged Pushover summary in {notification_file}: {title}", file=sys.stderr)
+        return True
     notify.notify_from_env(title, message, pages_url)
+    return True

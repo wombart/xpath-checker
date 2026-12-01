@@ -39,6 +39,16 @@ def test_reordering_alone_is_not_a_change() -> None:
     assert diff_watch(_watch(), previous, [_item("b", "B"), _item("a", "A")]) == []
 
 
+def test_modified_change_remembers_a_changed_title() -> None:
+    previous = _stored(_item("a", "Old title"), _item("b", "B"))
+    current = [_item("a", "New title"), Item(id="b", hash="other", title="B", link=None)]
+
+    changes = {change.item_id: change for change in diff_watch(_watch(), previous, current)}
+
+    assert changes["a"].previous_title == "Old title"
+    assert changes["b"].previous_title is None
+
+
 def test_ignore_removals_drops_removed_changes() -> None:
     previous = _stored(_item("a", "A"), _item("gone", "Gone"))
 

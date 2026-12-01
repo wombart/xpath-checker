@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
 
 from .diff import Change
+from .fsutil import write_text_atomic
 
 PUSHOVER_URL = "https://api.pushover.net/1/messages.json"
 MAX_MESSAGE_CHARS = 1024
@@ -101,6 +104,25 @@ def _footer(omitted: Counts) -> str:
         f"+{count} more {label}" for count, label in zip(omitted, labels, strict=True) if count
     ]
     return "…" + ", ".join(parts)
+
+
+def write_pending(path: Path, title: str, message: str, url: str | None) -> None:
+    """Stage a summary so it can be sent after the snapshots were pushed."""
+    payload = {"title": title, "message": message, "url": url}
+    write_text_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+
+
+def read_pending(path: Path) -> tuple[str, str, str | None] | None:
+    """The staged summary, or None when there is nothing to send."""
+    if not path.exists():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        title, message = str(payload["title"]), str(payload["message"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise NotifyError(f"{path}: cannot read staged notification: {exc}") from exc
+    url = payload.get("url")
+    return title, message, url if isinstance(url, str) and _is_web_url(url) else None
 
 
 def pages_url_from_env() -> str | None:
