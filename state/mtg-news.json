@@ -10,15 +10,10 @@
         "link": "https://magic.wizards.com/en/news/announcements/banned-and-restricted-november-30-2026",
         "title": "Banned and Restricted Announcement – November 30, 2026"
       },
-      "/en/news/feature/magic-rules-blog-mana-abilities": {
-        "hash": "f072db3c2df771026bd55000a4902a37d332f90215fed7989b480e0827e6110d",
-        "link": "https://magic.wizards.com/en/news/feature/magic-rules-blog-mana-abilities",
-        "title": "Magic Rules Blog: Mana Abilities"
-      },
-      "/en/news/making-magic/design-files-fifth-dawn-part-4": {
-        "hash": "d52d08ec5abf8ae5da6c2f3f26e3dbc1a79e2d2c8a581b87f5b4eb4bccd48ee5",
-        "link": "https://magic.wizards.com/en/news/making-magic/design-files-fifth-dawn-part-4",
-        "title": "Design Files: Fifth Dawn, Part 4"
+      "/en/news/announcements/magiccon-tokyo-where-titans-gather": {
+        "hash": "2cfe7e082ebd264e068c9874f93462f0aef76e4806c8e45b3ea64441afd2903d",
+        "link": "https://magic.wizards.com/en/news/announcements/magiccon-tokyo-where-titans-gather",
+        "title": "MagicCon: Tokyo – Where Titans Gather"
       },
       "/en/news/making-magic/the-joy-of-others": {
         "hash": "3aa09b01100d2a68689beeba01a063fc6d9f82a74eab3fe63ef3e611bf6772bc",
@@ -44,6 +39,11 @@
         "hash": "eb31392e91fbafe84ad662cba87e9b5232e0846c42ce1299a8c382c7ec75e289",
         "link": "https://magic.wizards.com/en/news/mtg-arena/ranked-season",
         "title": "MTG Arena Ranked Season Details"
+      },
+      "/en/news/mtg-arena/social-updates-and-discord-integration": {
+        "hash": "e8604e84f083926cfa0c8c6acf2e0ae6fe309f11a5026220fbe7d9a1f38afe18",
+        "link": "https://magic.wizards.com/en/news/mtg-arena/social-updates-and-discord-integration",
+        "title": "Introducing Social Updates and Discord Integration on MTG Arena"
       }
     }
   }
