@@ -5,8 +5,26 @@
     <link>https://magic.wizards.com/en/news/archive</link>
     <description>Changes detected on Magic: The Gathering - News Archive by xpath-checker</description>
     <language>en</language>
-    <lastBuildDate>Tue, 08 Dec 2026 03:50:17 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 09 Dec 2026 02:09:24 +0000</lastBuildDate>
     <generator>xpath-checker 0.1.0</generator>
+    <item>
+      <title>Arena Powered Cube Draft, December 8–January 12</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/arena-powered-cube-draft</link>
+      <guid isPermaLink="false">0ecfa2251323d1e078f2be819dd3d1eb</guid>
+      <pubDate>Wed, 09 Dec 2026 02:09:24 +0000</pubDate>
+      <description>added in watch archive
+
+MTG Arena Arena Powered Cube Draft, December 8–January 12 Introducing the next iteration of Arena Powered Cube . Zach Barash Arrow Right</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>The Joy of Others</title>
+      <link>https://magic.wizards.com/en/news/making-magic/the-joy-of-others</link>
+      <guid isPermaLink="false">990519d786248acd2c90269dd008661b</guid>
+      <pubDate>Wed, 09 Dec 2026 02:09:24 +0000</pubDate>
+      <description>removed in watch archive</description>
+      <category>archive</category>
+    </item>
     <item>
       <title>MTG Arena Announcements – December 7, 2026</title>
       <link>https://magic.wizards.com/en/news/mtg-arena/announcements-december-7-2026</link>
