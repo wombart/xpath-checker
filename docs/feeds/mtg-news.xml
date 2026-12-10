@@ -5,8 +5,26 @@
     <link>https://magic.wizards.com/en/news/archive</link>
     <description>Changes detected on Magic: The Gathering - News Archive by xpath-checker</description>
     <language>en</language>
-    <lastBuildDate>Wed, 09 Dec 2026 02:09:24 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 10 Dec 2026 05:57:27 +0000</lastBuildDate>
     <generator>xpath-checker 0.1.0</generator>
+    <item>
+      <title>MAGIC: THE GATHERING AND</title>
+      <link>https://magic.wizards.com/en/news/announcements/magic-the-gathering-and-star-wars-unite-two-legendary-fandoms</link>
+      <guid isPermaLink="false">f642014453a1131b68f40442f4002f1d</guid>
+      <pubDate>Thu, 10 Dec 2026 05:57:27 +0000</pubDate>
+      <description>added in watch archive
+
+Announcements MAGIC: THE GATHERING AND STAR WARS ™ UNITE TWO LEGENDARY FANDOMS "For 50 years, Star Wars has brought people together around a shared story," said Aaron Forsythe, Senior Vice President of Game Design, Magic: The Gathering . "Our designers—myself included—grew up on…</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>MTG Arena Ranked Season Details</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/ranked-season</link>
+      <guid isPermaLink="false">fb12a5999a80c172de0b5c6f2b482b1c</guid>
+      <pubDate>Thu, 10 Dec 2026 05:57:27 +0000</pubDate>
+      <description>removed in watch archive</description>
+      <category>archive</category>
+    </item>
     <item>
       <title>Arena Powered Cube Draft, December 8–January 12</title>
       <link>https://magic.wizards.com/en/news/mtg-arena/arena-powered-cube-draft</link>

@@ -10,6 +10,11 @@
         "link": "https://magic.wizards.com/en/news/announcements/love-your-local-game-store-returns-with-a-new-sol-ring-promo",
         "title": "Love Your Local Game Store Returns with a New Sol Ring Promo"
       },
+      "/en/news/announcements/magic-the-gathering-and-star-wars-unite-two-legendary-fandoms": {
+        "hash": "1d5628c595b1e7dc08122d197ed73f197bd43ddd8f0647b23710eb85f00a6fb5",
+        "link": "https://magic.wizards.com/en/news/announcements/magic-the-gathering-and-star-wars-unite-two-legendary-fandoms",
+        "title": "MAGIC: THE GATHERING AND"
+      },
       "/en/news/announcements/magiccon-tokyo-where-titans-gather": {
         "hash": "2cfe7e082ebd264e068c9874f93462f0aef76e4806c8e45b3ea64441afd2903d",
         "link": "https://magic.wizards.com/en/news/announcements/magiccon-tokyo-where-titans-gather",
@@ -34,11 +39,6 @@
         "hash": "e7d85cabd6e18a343c0b4db85d8a76eb03c908f49e24c5883e9a10fffce316c7",
         "link": "https://magic.wizards.com/en/news/mtg-arena/arena-powered-cube-draft",
         "title": "Arena Powered Cube Draft, December 8–January 12"
-      },
-      "/en/news/mtg-arena/ranked-season": {
-        "hash": "eb31392e91fbafe84ad662cba87e9b5232e0846c42ce1299a8c382c7ec75e289",
-        "link": "https://magic.wizards.com/en/news/mtg-arena/ranked-season",
-        "title": "MTG Arena Ranked Season Details"
       },
       "/en/news/mtg-arena/social-updates-and-discord-integration": {
         "hash": "e8604e84f083926cfa0c8c6acf2e0ae6fe309f11a5026220fbe7d9a1f38afe18",
