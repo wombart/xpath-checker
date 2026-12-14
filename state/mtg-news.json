@@ -5,25 +5,30 @@
   "version": 1,
   "watches": {
     "archive": {
-      "/en/news/announcements/love-your-local-game-store-returns-with-a-new-sol-ring-promo": {
-        "hash": "612ab3b3340e683dca95180aa549af9d7cd2cbf2ab69d2e2b43ebe2b53a2a2e9",
-        "link": "https://magic.wizards.com/en/news/announcements/love-your-local-game-store-returns-with-a-new-sol-ring-promo",
-        "title": "Love Your Local Game Store Returns with a New Sol Ring Promo"
+      "/en/news/announcements/commander-banned-and-restricted-december-14-2026": {
+        "hash": "65eef8a08416eefb0e48c936ef0b2394b6b2bb3096d06d679086708d35b40e6d",
+        "link": "https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026",
+        "title": "Commander Banned and Restricted Announcement – December 14, 2026"
+      },
+      "/en/news/announcements/commander-brackets-beta-update-december-14-2026": {
+        "hash": "932cd3db60b2ed712a90277146ab6fafcf32fd81702f07658750dbab5222487e",
+        "link": "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026",
+        "title": "Commander Brackets Beta Update – December 14, 2026"
       },
       "/en/news/announcements/magic-the-gathering-and-star-wars-unite-two-legendary-fandoms": {
         "hash": "ffc16a7313739215754d29e899c59305da1d58b8369e3e86a005bfe92d45128e",
         "link": "https://magic.wizards.com/en/news/announcements/magic-the-gathering-and-star-wars-unite-two-legendary-fandoms",
         "title": "MAGIC: THE GATHERING AND STAR WARS™ UNITE TWO LEGENDARY FANDOMS"
       },
-      "/en/news/announcements/magiccon-tokyo-where-titans-gather": {
-        "hash": "2cfe7e082ebd264e068c9874f93462f0aef76e4806c8e45b3ea64441afd2903d",
-        "link": "https://magic.wizards.com/en/news/announcements/magiccon-tokyo-where-titans-gather",
-        "title": "MagicCon: Tokyo – Where Titans Gather"
+      "/en/news/announcements/secret-lair-announces-doomsdrop": {
+        "hash": "bd2851a1454d34b54e930dfcff7164c42d59ed3ca1e441abf0b0723fcbb7e9b5",
+        "link": "https://magic.wizards.com/en/news/announcements/secret-lair-announces-doomsdrop",
+        "title": "Secret Lair Announces: Doomsdrop"
       },
-      "/en/news/making-magic/state-of-design-2026-part-1": {
-        "hash": "f618d5d5ec75fcf3a806ae5420490dbffec007db30c2c36626ee254110b8b231",
-        "link": "https://magic.wizards.com/en/news/making-magic/state-of-design-2026-part-1",
-        "title": "State of Design 2026, Part 1"
+      "/en/news/making-magic/state-of-design-2026-part-2": {
+        "hash": "ce303beea8ca45a3fa51dfc83c2c0fbc32d587a714d3c54f5ef6aa08dda67c70",
+        "link": "https://magic.wizards.com/en/news/making-magic/state-of-design-2026-part-2",
+        "title": "State of Design 2026, Part 2"
       },
       "/en/news/mtg-arena/announcements-december-7-2026": {
         "hash": "c7b86b7511c9ce2dc8457f390d918939c6c3d1b336e1e9de8d503a2dc00b3b28",
@@ -39,11 +44,6 @@
         "hash": "ba3ca4dee9b4af0dbc3f91fa5da97564ccd8dc21efceaca443a2da33bde87b0f",
         "link": "https://magic.wizards.com/en/news/mtg-arena/premier-play-2027",
         "title": "Premier Play in 2027: Introducing Arena Pro Tour Qualifiers and More"
-      },
-      "/en/news/mtg-arena/social-updates-and-discord-integration": {
-        "hash": "e8604e84f083926cfa0c8c6acf2e0ae6fe309f11a5026220fbe7d9a1f38afe18",
-        "link": "https://magic.wizards.com/en/news/mtg-arena/social-updates-and-discord-integration",
-        "title": "Introducing Social Updates and Discord Integration on MTG Arena"
       }
     }
   }
