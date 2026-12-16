@@ -53,3 +53,50 @@ def test_corrupt_file_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(StateError, match="cannot read state"):
         load_state(path)
+
+
+def _valid_payload() -> dict:
+    return {
+        "version": 1,
+        "slug": "demo",
+        "status": "ok",
+        "consecutive_failures": 0,
+        "watches": {"main": {"a": {"hash": "h", "title": "A", "link": None}}},
+    }
+
+
+@pytest.mark.parametrize(
+    ("mutate", "needle"),
+    [
+        (lambda data: data.update(status="broken"), "'status' must be one of"),
+        (lambda data: data.update(consecutive_failures=-1), "non-negative integer"),
+        (lambda data: data.update(consecutive_failures=True), "non-negative integer"),
+        (lambda data: data.update(consecutive_failures="2"), "non-negative integer"),
+        (lambda data: data.update(version=1.0), "unsupported state version"),
+        (lambda data: data.update(slug=""), "'slug' must be a non-empty string"),
+        (
+            lambda data: data["watches"]["main"].update(a="not-an-object"),
+            "must be an object",
+        ),
+        (
+            lambda data: data["watches"]["main"].update(a={"title": "no hash"}),
+            ".hash' must be a non-empty string",
+        ),
+        (
+            lambda data: data["watches"]["main"].update(a={"hash": "h", "title": 3}),
+            ".title' must be a string",
+        ),
+        (
+            lambda data: data["watches"]["main"].update(a={"hash": "h", "link": 3}),
+            ".link' must be a string or null",
+        ),
+    ],
+)
+def test_rejects_malformed_state(tmp_path: Path, mutate, needle: str) -> None:
+    payload = _valid_payload()
+    mutate(payload)
+    path = tmp_path / "demo.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(StateError, match=needle):
+        load_state(path)

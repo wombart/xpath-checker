@@ -2,6 +2,9 @@ name: ci
 
 on:
   push:
+    paths-ignore:
+      - "state/**"
+      - "docs/**"
   pull_request:
 
 permissions:
@@ -28,6 +31,9 @@ jobs:
 
       - name: Install
         run: pip install -e ".[dev]" -c constraints.txt
+
+      - name: Validate site configuration
+        run: xpath-checker validate
 
       - name: Check formatting
         run: ruff format --check .

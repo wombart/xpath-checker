@@ -5,12 +5,11 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlparse
 
 import click
 
 from . import __version__, extract, fetch, notify
-from .config import SLUG_RE, load_sites
+from .config import is_http_url, is_valid_slug, load_sites
 from .run import run as run_checks
 
 SITES_DIR = click.Path(file_okay=False, path_type=Path)
@@ -34,7 +33,8 @@ watches:
     title_xpath: .//h2//text()
     # Optional: link used as the feed entry link.
     link_xpath: .//a/@href
-    # What counts as item content. Add "links" to also compare descendant hrefs.
+    # What counts as item content. Add "links" to also compare hrefs of the item
+    # itself and its descendants.
     compare: [text]
 """
 
@@ -116,7 +116,15 @@ def notify_send_command(path: Path) -> None:
 )
 def validate_command(sites_dir: Path, do_fetch: bool) -> None:
     """Validate site configuration files without changing any state."""
+    if not sites_dir.is_dir():
+        click.echo(f"error: sites directory '{sites_dir}' not found", err=True)
+        raise SystemExit(2)
+
     sites, errors = load_sites(sites_dir)
+    if not sites and not errors:
+        click.echo(f"error: no site configuration found in '{sites_dir}'", err=True)
+        raise SystemExit(2)
+
     failures = len(errors)
     for _slug, error in errors:
         click.echo(f"error: {error}", err=True)
@@ -134,7 +142,10 @@ def validate_command(sites_dir: Path, do_fetch: bool) -> None:
                 for warning in warnings:
                     click.echo(f"warning: {site.slug}: {warning}", err=True)
         except (fetch.FetchError, extract.ExtractError) as exc:
-            click.echo(f"error: {exc}", err=True)
+            click.echo(f"error: {site.slug}: {exc}", err=True)
+            failures += 1
+        except Exception as exc:
+            click.echo(f"error: {site.slug}: unexpected {type(exc).__name__}: {exc}", err=True)
             failures += 1
 
     if failures:
@@ -155,6 +166,9 @@ def notify_test_command(title: str, message: str | None, url: str | None) -> Non
 
     stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
     body = message or f"Test notification from xpath-checker at {stamp}"
+    if url is not None and not notify.is_web_url(url):
+        click.echo(f"error: --url {url!r} must be an absolute http(s) URL", err=True)
+        raise SystemExit(1)
     try:
         notify.send(
             token=token,
@@ -176,11 +190,11 @@ def notify_test_command(title: str, message: str | None, url: str | None) -> Non
 @click.option("--force", is_flag=True, help="Overwrite an existing configuration file.")
 def init_command(slug: str, url: str, sites_dir: Path, force: bool) -> None:
     """Write a starter configuration file for SLUG."""
-    if not SLUG_RE.match(slug):
+    if not is_valid_slug(slug):
         raise SystemExit(
             f"error: slug {slug!r} must consist of lowercase letters, digits and dashes"
         )
-    if urlparse(url).scheme not in {"http", "https"} or not urlparse(url).netloc:
+    if not is_http_url(url):
         raise SystemExit(f"error: --url {url!r} must be an absolute http(s) URL")
     path = sites_dir / f"{slug}.yml"
     if path.exists() and not force:

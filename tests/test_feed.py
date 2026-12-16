@@ -10,6 +10,7 @@ from xpath_checker.extract import Item
 from xpath_checker.feed import (
     MAX_ENTRIES,
     FeedError,
+    entry_for_baseline,
     entry_for_change,
     load_entries,
     publish,
@@ -108,3 +109,61 @@ def test_entries_describe_the_item_and_its_previous_title(tmp_path: Path) -> Non
     assert "Previously: Release in April" in description
     assert "Pre-orders open now." in description
     assert "<language>de</language>" in path.read_text(encoding="utf-8")
+
+
+def test_control_characters_are_removed_so_the_feed_stays_readable(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    site = replace(SITE, name="Bad\x01Site")
+    item = Item(
+        id="a",
+        hash="hash",
+        title="Bad\x0btitle\x00",
+        link="https://example.com/\x01x",
+        excerpt="excerpt\x01",
+    )
+    entry = entry_for_baseline("demo", "main", item, moment)
+
+    publish(path, site, [entry], generated_at=moment)
+
+    rendered = path.read_text(encoding="utf-8")
+    assert all(character not in rendered for character in "\x00\x01\x0b")
+    stored = load_entries(path)
+    assert stored[0].title == "Badtitle"
+    assert stored[0].link == "https://example.com/x"
+    channel = read_channel(path)
+    assert channel is not None
+    assert channel.title == "BadSite"
+
+
+def test_publish_refuses_to_overwrite_a_non_rss_xml_file(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    original = "<data><item>not a feed</item></data>"
+    path.write_text(original, encoding="utf-8")
+    moment = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+
+    with pytest.raises(FeedError, match="not an RSS document"):
+        publish(path, SITE, [_entry("demo", "a", moment)], generated_at=moment)
+
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_recurring_identical_change_refreshes_the_same_entry(tmp_path: Path) -> None:
+    path = tmp_path / "demo.xml"
+    first = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
+    second = datetime(2026, 1, 3, 3, 4, 5, tzinfo=UTC)
+    change = Change(
+        watch="main",
+        type="modified",
+        item_id="a",
+        title="A",
+        link=None,
+        content_hash="h1",
+    )
+
+    publish(path, SITE, [entry_for_change("demo", change, first)], generated_at=first)
+    publish(path, SITE, [entry_for_change("demo", change, second)], generated_at=second)
+
+    stored = load_entries(path)
+    assert len(stored) == 1
+    assert stored[0].pub_date == second

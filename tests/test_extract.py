@@ -212,3 +212,55 @@ def test_zero_matches_is_an_error() -> None:
 def test_attribute_selector_is_rejected() -> None:
     with pytest.raises(ExtractError, match="must select elements"):
         _items(LIST_PAGE, _watch(xpath="//article//@href"))
+
+
+def test_scalar_xpath_is_rejected_as_extract_error() -> None:
+    with pytest.raises(ExtractError, match="scalar result"):
+        _items(LIST_PAGE, _watch(xpath="count(//article)"))
+
+
+def test_scalar_item_value_xpath_is_rejected_as_extract_error() -> None:
+    with pytest.raises(ExtractError, match="scalar result"):
+        _items(LIST_PAGE, _watch(id_xpath="count(.//a)"))
+
+
+def test_undefined_namespace_prefix_is_an_extract_error() -> None:
+    with pytest.raises(ExtractError, match="cannot evaluate XPath"):
+        _items(LIST_PAGE, _watch(xpath="//x:article"))
+
+
+def test_missing_id_values_are_warned_about() -> None:
+    page = """
+    <html><body>
+    <article><h3>No link</h3></article>
+    <article><a href="/news/two"><h3>Two</h3></a></article>
+    </body></html>
+    """
+    items, warnings = extract_items(parse_document(page), _watch(), _site())
+
+    assert items[0].id.startswith("content:")
+    assert any("id_xpath produced no value for 1 item(s)" in warning for warning in warnings)
+
+
+def test_compare_links_includes_the_item_itself_when_it_is_an_anchor() -> None:
+    page = '<html><body><a href="/one">One</a></body></html>'
+    watch = Watch(
+        name="links",
+        xpath="//a",
+        id_xpath="./@href",
+        title_xpath="./text()",
+        link_xpath="./@href",
+    )
+    with_links = Watch(
+        name="links",
+        xpath="//a",
+        id_xpath="./@href",
+        title_xpath="./text()",
+        link_xpath="./@href",
+        compare=frozenset({"text", "links"}),
+    )
+
+    changed = page.replace("/one", "/two")
+
+    assert _items(page, watch)[0].hash == _items(changed, watch)[0].hash
+    assert _items(page, with_links)[0].hash != _items(changed, with_links)[0].hash

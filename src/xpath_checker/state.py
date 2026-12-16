@@ -9,6 +9,7 @@ from pathlib import Path
 from .fsutil import write_text_atomic
 
 STATE_VERSION = 1
+STATUSES = frozenset({"ok", "error"})
 
 
 class StateError(Exception):
@@ -58,30 +59,57 @@ def load_state(path: Path) -> SiteState | None:
         raise StateError(f"{path}: expected a JSON object")
 
     version = raw.get("version")
-    if version != STATE_VERSION:
+    if isinstance(version, bool) or not isinstance(version, int) or version != STATE_VERSION:
         raise StateError(
             f"{path}: unsupported state version {version!r} (expected {STATE_VERSION})"
         )
+
+    slug = raw.get("slug", path.stem)
+    if not isinstance(slug, str) or not slug:
+        raise StateError(f"{path}: 'slug' must be a non-empty string")
+
+    status = raw.get("status", "ok")
+    if not isinstance(status, str) or status not in STATUSES:
+        raise StateError(f"{path}: 'status' must be one of {sorted(STATUSES)}")
+
+    failures = raw.get("consecutive_failures", 0)
+    if isinstance(failures, bool) or not isinstance(failures, int) or failures < 0:
+        raise StateError(f"{path}: 'consecutive_failures' must be a non-negative integer")
 
     raw_watches = raw.get("watches", {})
     if not isinstance(raw_watches, dict):
         raise StateError(f"{path}: 'watches' must be an object")
     watches: dict[str, dict[str, dict]] = {}
     for name, items in raw_watches.items():
+        if not isinstance(name, str) or not name:
+            raise StateError(f"{path}: watch names must be non-empty strings")
         if not isinstance(items, dict):
             raise StateError(f"{path}: 'watches.{name}' must be an object")
-        watches[str(name)] = {
-            str(item_id): stored for item_id, stored in items.items() if isinstance(stored, dict)
-        }
-
-    try:
-        failures = int(raw.get("consecutive_failures") or 0)
-    except (TypeError, ValueError) as exc:
-        raise StateError(f"{path}: 'consecutive_failures' must be a number") from exc
+        clean_items: dict[str, dict] = {}
+        for item_id, stored in items.items():
+            if not isinstance(item_id, str) or not item_id:
+                raise StateError(f"{path}: item IDs in 'watches.{name}' must be non-empty strings")
+            if not isinstance(stored, dict):
+                raise StateError(f"{path}: 'watches.{name}.{item_id}' must be an object")
+            item_hash = stored.get("hash")
+            if not isinstance(item_hash, str) or not item_hash:
+                raise StateError(
+                    f"{path}: 'watches.{name}.{item_id}.hash' must be a non-empty string"
+                )
+            title = stored.get("title", "")
+            if not isinstance(title, str):
+                raise StateError(f"{path}: 'watches.{name}.{item_id}.title' must be a string")
+            link = stored.get("link")
+            if link is not None and not isinstance(link, str):
+                raise StateError(
+                    f"{path}: 'watches.{name}.{item_id}.link' must be a string or null"
+                )
+            clean_items[item_id] = {"hash": item_hash, "title": title, "link": link}
+        watches[name] = clean_items
 
     return SiteState(
-        slug=str(raw.get("slug") or path.stem),
-        status=str(raw.get("status") or "ok"),
+        slug=slug,
+        status=status,
         consecutive_failures=failures,
         watches=watches,
     )

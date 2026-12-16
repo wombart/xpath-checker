@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import time
 import traceback
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -19,6 +20,7 @@ POLITENESS_DELAY_SECONDS = 1.0
 Sleep = Callable[[float], None]
 Clock = Callable[[], float]
 FailOn = Literal["new", "any"]
+_UNSET = object()
 
 
 @dataclass
@@ -144,12 +146,19 @@ def _check_site(
                 print(f"warning: {site.slug}: {warning}", file=sys.stderr)
             snapshots[watch.name] = items
     except (fetch.FetchError, extract.ExtractError) as exc:
-        return _record_failure(site.slug, site.name, state_dir, str(exc), dry_run=dry_run)
+        return _record_failure(
+            site.slug, site.name, state_dir, str(exc), dry_run=dry_run, previous=previous
+        )
 
     plausibility_errors = _implausible(site, previous, snapshots)
     if plausibility_errors:
         return _record_failure(
-            site.slug, site.name, state_dir, "; ".join(plausibility_errors), dry_run=dry_run
+            site.slug,
+            site.name,
+            state_dir,
+            "; ".join(plausibility_errors),
+            dry_run=dry_run,
+            previous=previous,
         )
 
     result = SiteResult(slug=site.slug, name=site.name)
@@ -168,8 +177,7 @@ def _check_site(
         result.reportable.extend(change for change in changes if diff.is_reportable(watch, change))
         entries.extend(feed.entry_for_change(site.slug, change, now) for change in changes)
 
-    if previous is not None and previous.status == "error":
-        result.transition = "recovered"
+    recovered = previous is not None and previous.status == "error"
 
     fresh = state.SiteState(
         slug=site.slug,
@@ -181,6 +189,8 @@ def _check_site(
     )
 
     if dry_run:
+        if recovered:
+            result.transition = "recovered"
         return result
 
     # Feed first: entries carry deterministic GUIDs, so a retry after a state write
@@ -190,47 +200,59 @@ def _check_site(
         state.save_state(state_path, fresh)
     except (feed.FeedError, OSError) as exc:
         print(f"error: {site.slug}: {exc}", file=sys.stderr)
-        result.status = "error"
-        result.error = str(exc)
-        # A local write error always needs attention, even right after a recovery.
-        result.transition = "failed"
+        return _record_failure(
+            site.slug, site.name, state_dir, str(exc), dry_run=dry_run, previous=previous
+        )
+    if recovered:
+        result.transition = "recovered"
     return result
 
 
 def _implausible(
     site: config.Site, previous: state.SiteState | None, snapshots: dict[str, list[extract.Item]]
 ) -> list[str]:
-    """Collect guard violations for every watch that already has a snapshot."""
+    """Collect guard violations for every watch; min_items also guards the baseline."""
     errors: list[str] = []
     for watch in site.watches.values():
         stored = previous.items(watch.name) if previous is not None else None
-        if stored is None:
-            continue
         try:
-            plausibility.check(watch, stored, snapshots[watch.name], slug=site.slug)
+            plausibility.check(watch, stored or {}, snapshots[watch.name], slug=site.slug)
         except plausibility.ImplausibleSnapshot as exc:
             errors.append(str(exc))
     return errors
 
 
 def _record_failure(
-    slug: str, name: str, state_dir: Path, message: str, *, dry_run: bool
+    slug: str,
+    name: str,
+    state_dir: Path,
+    message: str,
+    *,
+    dry_run: bool,
+    previous: state.SiteState | object | None = _UNSET,
 ) -> SiteResult:
     state_path = state_dir / f"{slug}.json"
-    try:
-        previous = state.load_state(state_path)
-    except state.StateError as exc:
-        # Never overwrite an unreadable state file: it may hold a fixable baseline
-        # (e.g. merge conflict markers) that a fresh empty state would destroy.
-        if str(exc) not in message:
-            message = f"{message}; {exc}"
-        return SiteResult(slug=slug, name=name, status="error", error=message, transition="failed")
+    if previous is _UNSET:
+        try:
+            previous = state.load_state(state_path)
+        except state.StateError as exc:
+            # Never overwrite an unreadable state file: it may hold a fixable baseline
+            # (e.g. merge conflict markers) that a fresh empty state would destroy.
+            if str(exc) not in message:
+                message = f"{message}; {exc}"
+            return SiteResult(
+                slug=slug, name=name, status="error", error=message, transition="failed"
+            )
 
-    transition = "failed" if previous is None or previous.status != "error" else None
-    if transition and not dry_run and config.SLUG_RE.match(slug):
-        current = previous or state.SiteState(slug=slug)
-        current.status = "error"
-        current.consecutive_failures += 1
+    loaded = previous if isinstance(previous, state.SiteState) else None
+    transition = "failed" if loaded is None or loaded.status != "error" else None
+    if transition and not dry_run and config.is_valid_slug(slug):
+        current = state.SiteState(
+            slug=loaded.slug if loaded is not None else slug,
+            status="error",
+            consecutive_failures=(loaded.consecutive_failures if loaded is not None else 0) + 1,
+            watches=loaded.watches if loaded is not None else {},
+        )
         try:
             state.save_state(state_path, current)
         except OSError as exc:
@@ -260,17 +282,24 @@ def _notify(
     results: list[SiteResult], *, dry_run: bool, notification_file: Path | None = None
 ) -> bool:
     """Send (or stage) the run summary; False only when staging it failed."""
+    name_counts = Counter(result.name for result in results)
+    labels = {
+        result.slug: (
+            result.name if name_counts[result.name] == 1 else f"{result.name} ({result.slug})"
+        )
+        for result in results
+    }
     changes = [
-        notify.SiteChange(site=result.name, watch=change.watch, change=change)
+        notify.SiteChange(site=labels[result.slug], watch=change.watch, change=change)
         for result in results
         for change in result.reportable
     ]
     errors = [
-        f"{result.name}: {result.error}"
+        f"{labels[result.slug]}: {result.error}"
         for result in results
         if result.status == "error" and result.transition == "failed"
     ]
-    recoveries = [result.name for result in results if result.transition == "recovered"]
+    recoveries = [labels[result.slug] for result in results if result.transition == "recovered"]
     pages_url = notify.pages_url_from_env()
 
     composed = notify.compose(changes=changes, errors=errors, recoveries=recoveries)
@@ -291,5 +320,11 @@ def _notify(
             return False
         print(f"notice: staged Pushover summary in {notification_file}: {title}", file=sys.stderr)
         return True
-    notify.notify_from_env(title, message, pages_url)
+    try:
+        notify.notify_from_env(title, message, pages_url)
+    except Exception as exc:  # notifications must never abort a finished run
+        print(
+            f"warning: Pushover notification failed: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
     return True

@@ -19,9 +19,14 @@ def check(watch: Watch, previous: dict[str, dict], current: list[Item], *, slug:
     """Raise when the current snapshot is implausible; report nothing otherwise."""
     found = len(current)
     if found < watch.min_items:
+        hint = (
+            f"fix the selector or delete state/{slug}.json to re-baseline"
+            if previous
+            else "fix the selector or lower 'min_items'"
+        )
         raise ImplausibleSnapshot(
             f"watch '{watch.name}': {found} item(s) matched, below min_items {watch.min_items}; "
-            f"fix the selector or delete state/{slug}.json to re-baseline"
+            f"{hint}"
         )
 
     before = len(previous)

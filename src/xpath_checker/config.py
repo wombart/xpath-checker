@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -51,6 +52,17 @@ class ConfigError(Exception):
     """Raised when a site configuration is missing or invalid."""
 
 
+def is_valid_slug(value: object) -> bool:
+    return isinstance(value, str) and SLUG_RE.fullmatch(value) is not None
+
+
+def is_http_url(value: object) -> bool:
+    if not isinstance(value, str) or any(character.isspace() for character in value):
+        return False
+    parsed = urlparse(value)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
 @dataclass(frozen=True)
 class Watch:
     """A single XPath expression whose matched elements are tracked as items."""
@@ -88,7 +100,10 @@ class Site:
             "User-Agent": f"xpath-checker/{__version__} (+{PROJECT_URL})",
             "Accept": ACCEPT,
         }
-        headers.update(self.headers)
+        for name, value in self.headers.items():
+            for existing in [key for key in headers if key.lower() == name.lower()]:
+                del headers[existing]
+            headers[name] = value
         return headers
 
     @property
@@ -99,7 +114,7 @@ class Site:
 def load_site(path: Path) -> Site:
     """Load and validate a single site configuration file."""
     slug = path.stem
-    if not SLUG_RE.match(slug):
+    if not is_valid_slug(slug):
         raise ConfigError(
             f"{path.name}: file name must be a slug of lowercase letters, digits and dashes"
         )
@@ -117,7 +132,7 @@ def load_site(path: Path) -> Site:
     _reject_unknown(raw, TOP_LEVEL_KEYS, where)
 
     url = raw.get("url")
-    if not isinstance(url, str) or urlparse(url).scheme not in {"http", "https"}:
+    if not isinstance(url, str) or not is_http_url(url):
         raise ConfigError(f"{where}: 'url' must be an absolute http(s) URL")
 
     name = raw.get("name", slug)
@@ -125,7 +140,12 @@ def load_site(path: Path) -> Site:
         raise ConfigError(f"{where}: 'name' must be a non-empty string")
 
     timeout = raw.get("timeout", DEFAULT_TIMEOUT)
-    if isinstance(timeout, bool) or not isinstance(timeout, int | float) or timeout <= 0:
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, int | float)
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
         raise ConfigError(f"{where}: 'timeout' must be a positive number of seconds")
 
     headers = raw.get("headers", {})
@@ -134,9 +154,13 @@ def load_site(path: Path) -> Site:
     for key, value in headers.items():
         if not isinstance(key, str) or not isinstance(value, str):
             raise ConfigError(f"{where}: header {key!r} must map a string to a string")
+        if not key.strip() or any(char in key or char in value for char in "\r\n"):
+            raise ConfigError(
+                f"{where}: header {key!r} must have a non-empty name and single-line value"
+            )
 
     language = raw.get("language", DEFAULT_LANGUAGE)
-    if not isinstance(language, str) or not LANGUAGE_RE.match(language):
+    if not isinstance(language, str) or not LANGUAGE_RE.fullmatch(language):
         raise ConfigError(f"{where}: 'language' must be a language tag such as 'en' or 'de-DE'")
 
     raw_watches = raw.get("watches")
@@ -145,7 +169,7 @@ def load_site(path: Path) -> Site:
 
     watches: dict[str, Watch] = {}
     for watch_name, spec in raw_watches.items():
-        if not isinstance(watch_name, str) or not SLUG_RE.match(watch_name):
+        if not is_valid_slug(watch_name):
             raise ConfigError(
                 f"{where}: watch name {watch_name!r} must be a slug of lowercase letters, "
                 "digits and dashes"
@@ -191,6 +215,8 @@ def _parse_watch(name: str, spec: Any, where: str) -> Watch:
         compare = [compare]
     if not isinstance(compare, list) or not compare:
         raise ConfigError(f"{where}: 'compare' must be a non-empty list")
+    if not all(isinstance(mode, str) for mode in compare):
+        raise ConfigError(f"{where}: 'compare' must be a list of strings")
     unknown = sorted(set(compare) - COMPARE_MODES)
     if unknown:
         raise ConfigError(
@@ -254,7 +280,12 @@ def _min_items(spec: Mapping[str, Any], where: str) -> int:
 
 def _ratio(spec: Mapping[str, Any], key: str, default: float, where: str) -> float:
     value = spec.get(key, default)
-    if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or value < 0
+    ):
         raise ConfigError(f"{where}: '{key}' must be a number >= 0")
     return float(value)
 

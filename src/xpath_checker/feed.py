@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -17,6 +18,7 @@ from .fsutil import write_text_atomic
 
 MAX_ENTRIES = 100
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+INVALID_XML_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 class FeedError(Exception):
@@ -91,6 +93,8 @@ def load_entries(path: Path) -> list[FeedEntry]:
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError) as exc:
         raise FeedError(f"{path}: cannot read feed: {exc}") from exc
+    if root.tag != "rss" or root.find("./channel") is None:
+        raise FeedError(f"{path}: cannot read feed: not an RSS document")
 
     entries: list[FeedEntry] = []
     for node in root.findall("./channel/item"):
@@ -133,10 +137,12 @@ def read_channel(path: Path) -> Channel | None:
 def render(site: Site, entries: list[FeedEntry], *, generated_at: datetime) -> str:
     rss = ET.Element("rss", {"version": "2.0"})
     channel = ET.SubElement(rss, "channel")
-    ET.SubElement(channel, "title").text = site.name
-    ET.SubElement(channel, "link").text = site.url
-    ET.SubElement(channel, "description").text = f"Changes detected on {site.name} by xpath-checker"
-    ET.SubElement(channel, "language").text = site.language
+    ET.SubElement(channel, "title").text = _xml_safe(site.name)
+    ET.SubElement(channel, "link").text = _xml_safe(site.url)
+    ET.SubElement(channel, "description").text = _xml_safe(
+        f"Changes detected on {site.name} by xpath-checker"
+    )
+    ET.SubElement(channel, "language").text = _xml_safe(site.language)
     ET.SubElement(channel, "lastBuildDate").text = _format_date(
         entries[0].pub_date if entries else generated_at
     )
@@ -144,18 +150,22 @@ def render(site: Site, entries: list[FeedEntry], *, generated_at: datetime) -> s
 
     for entry in entries:
         node = ET.SubElement(channel, "item")
-        ET.SubElement(node, "title").text = entry.title
+        ET.SubElement(node, "title").text = _xml_safe(entry.title)
         if entry.link:
-            ET.SubElement(node, "link").text = entry.link
+            ET.SubElement(node, "link").text = _xml_safe(entry.link)
         guid = ET.SubElement(node, "guid", {"isPermaLink": "false"})
-        guid.text = entry.guid
+        guid.text = _xml_safe(entry.guid)
         ET.SubElement(node, "pubDate").text = _format_date(entry.pub_date)
-        ET.SubElement(node, "description").text = entry.description
-        ET.SubElement(node, "category").text = entry.watch
+        ET.SubElement(node, "description").text = _xml_safe(entry.description)
+        ET.SubElement(node, "category").text = _xml_safe(entry.watch)
 
     ET.indent(rss)
     body = ET.tostring(rss, encoding="unicode", xml_declaration=False)
     return '<?xml version="1.0" encoding="utf-8"?>\n' + body + "\n"
+
+
+def _xml_safe(value: str) -> str:
+    return INVALID_XML_RE.sub("", value)
 
 
 def _entry(

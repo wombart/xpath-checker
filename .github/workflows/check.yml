@@ -36,9 +36,6 @@ jobs:
       - name: Install xpath-checker
         run: pip install . -c constraints.txt
 
-      - name: Validate configuration
-        run: xpath-checker validate
-
       - name: Check watched pages
         env:
           FEED_INDEX_URL: ${{ vars.FEED_INDEX_URL }}

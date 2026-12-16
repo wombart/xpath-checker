@@ -101,7 +101,7 @@ watches:                               # required, at least one
 | `name`                 | no       | the slug | Feed title                                                                          |
 | `url`                  | yes      | —        | Page to fetch                                                                       |
 | `timeout`              | no       | `30`     | Seconds per request                                                                 |
-| `headers`              | no       | `{}`     | Extra request headers                                                               |
+| `headers`              | no       | `{}`     | Extra request headers; names override defaults case-insensitively                   |
 | `language`             | no       | `en`     | Language tag of the published feed (e.g. `de`, `de-DE`)                             |
 | `watches`              | yes      | —        | Named watches, at least one                                                         |
 | `watches.<name>.xpath` | yes      | —        | Selects the elements to track; must return elements, not attributes or text         |
@@ -109,15 +109,16 @@ watches:                               # required, at least one
 | `title_xpath`          | no       | —        | Relative XPath for the feed entry title                                             |
 | `link_xpath`           | no       | —        | Relative XPath for the feed entry link; resolved against the final page URL / `<base>` |
 | `exclude_xpath`        | no       | `[]`     | One XPath or a list of XPaths whose subtrees are ignored when comparing content     |
-| `compare`              | no       | `[text]` | `text` compares normalized text, `links` also compares descendant `href` values     |
+| `compare`              | no       | `[text]` | `text` compares normalized text, `links` also compares the item's own and descendant `href` values |
 | `ignore_removals`      | no       | `false`  | Drop removals entirely: no feed entry, no snapshot entry, no notification           |
 | `notify_removals`      | no       | `false`  | Include removals in the Pushover summary (they always appear in the feed)           |
-| `min_items`            | no       | `1`      | Fewer matched items than this is treated as an error                                |
+| `min_items`            | no       | `1`      | Fewer matched items than this (including on the first run) is treated as an error   |
 | `max_drop_ratio`       | no       | `0.5`    | A drop larger than this fraction of the last snapshot is an error                   |
 | `max_growth_ratio`     | no       | `1.0`    | A growth larger than this fraction of the last snapshot is an error                 |
 
 All `*_xpath` values are evaluated **relative to the matched element**, so `.//a/@href` means "the
-first link inside this item".
+first link inside this item". Header names in `headers` override the default `User-Agent` and
+`Accept` headers case-insensitively.
 
 ### How items are identified
 
@@ -188,9 +189,10 @@ watches:
     max_drop_ratio: 1.0
 ```
 
-Only runs with an existing snapshot are checked: the first run of a watch is always a baseline.
-The two ratio guards ignore count changes of up to three items, so a small list growing from one to
-four entries is not mistaken for a broken selector.
+`min_items` is checked on every run, including the first baseline, so a selector that matches fewer
+items than expected fails immediately instead of seeding a bad snapshot. The two ratio guards need
+a previous snapshot, and they ignore count changes of up to three items, so a small list growing
+from one to four entries is not mistaken for a broken selector.
 
 ### Pagination caveat
 
@@ -287,7 +289,8 @@ between.
 
 The workflow commits `state/` and `docs/` back to `main` only when their content actually changed.
 A failing site commits its `status: error` once (not on every retry), so you get exactly one
-notification when something breaks and one when it recovers.
+notification when something breaks and one when it recovers. A broken site configuration is handled
+like any other site failure, so one typo does not stop the other sites from being checked.
 
 The run only stages its Pushover summary in `.tmp-check/notification.json`; a separate step sends
 it with `xpath-checker notify-send` **after** the snapshots were pushed. If the push fails, nothing
@@ -325,6 +328,7 @@ Notification behaviour:
 - Removals are omitted unless `notify_removals: true`.
 - Failures are announced on the transition `ok → error`, recoveries on `error → ok`; a permanently
   broken site does not notify on every run.
+- Notification problems are logged and never fail an otherwise successful check.
 - In GitHub Actions the summary is sent only after the new snapshots were pushed (see above).
 - Delivery is retried up to three times on transient errors (5xx, 429, network), so a short Pushover
   outage does not swallow the summary.
@@ -363,6 +367,8 @@ Feed semantics:
 - The channel language is `en` unless the site sets `language`.
 - The `guid` is a deterministic hash of site, watch, change type, item ID and content hash. Running
   the same detection twice never creates duplicate entries.
+- If the same change (same item ID and content hash) recurs later, its existing entry is refreshed
+  and moves to the top instead of adding a second entry with the same `guid`.
 - Entries are immutable: a modification adds a new entry and leaves the old one untouched.
 - Each feed keeps its newest 100 entries; older entries are dropped. RSS is a window, not an archive.
 - The first run of a site seeds the feed with the current items ("baseline") so the feed is not
@@ -380,6 +386,11 @@ Feed semantics:
 - Exit code `2`: usage problem, for example a missing `sites/` directory or an unknown `--site` slug.
 - A failure never modifies the snapshot of a site. Once the page works again, the next run compares
   against the last good snapshot and reports a recovery.
+- An unreadable state file is never overwritten: the site fails and the file is left untouched until
+  you repair or delete it manually.
+- A failed feed or state write is treated like any other site failure: the snapshot is preserved, the
+  failure is reported instead of changes that could not be persisted, and the next successful run
+  reports the recovery. A state file that cannot be written keeps the run red on every attempt.
 - The feed is written before the snapshot: if a write fails halfway, the next run detects the same
   changes again and republishes them, instead of losing them.
 
@@ -448,8 +459,13 @@ a different identifier (new URL scheme, cache-busting ids). To restart cleanly, 
 **Renaming `sites/<slug>.yml`** resets that site: the slug names its snapshot and feed, so a rename
 starts from a fresh baseline.
 
+**`cannot read state`** — the state file is unreadable (often merge conflict markers or truncated
+JSON). It is left untouched so a fixable baseline is not destroyed; repair it or delete
+`state/<slug>.json` to start from a fresh baseline.
+
 **`HTTP 429` or repeated `HTTP 5xx`** — the site is rate-limiting or unavailable. The tool waits for
-`Retry-After` when the server sends it, retries twice, and only then fails the site. The error names
+`Retry-After` when the server sends it (seconds or an HTTP-date), retries twice, and only then fails
+the site. The error names
 the responding server (`HTTP 503 from myracloud`), which usually identifies a WAF/CDN in front of the
 page — in that case the block is aimed at the runner's IP range, not at the request. If that happens
 regularly, lower the schedule frequency, watch an official feed of the site, or run the tool on a

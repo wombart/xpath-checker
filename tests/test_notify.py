@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+import httpx
 import pytest
 
 from xpath_checker.diff import Change
@@ -9,7 +10,9 @@ from xpath_checker.notify import (
     NotifyError,
     SiteChange,
     compose,
+    is_web_url,
     notify_from_env,
+    pages_url_from_env,
     send,
 )
 
@@ -201,3 +204,74 @@ def test_send_gives_up_after_all_attempts(monkeypatch: pytest.MonkeyPatch) -> No
 
     assert len(calls) == 3
     assert waits == [1.0, 2.0]
+
+
+def test_send_retries_network_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+    waits: list[float] = []
+
+    def fake_post(*args: object, **kwargs: object) -> object:
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx.HTTPError("network down")
+        return _response(200)
+
+    monkeypatch.setattr("xpath_checker.notify.httpx.post", fake_post)
+
+    send(token="t", user="u", title="T", message="M", sleep=waits.append)
+
+    assert len(calls) == 2
+    assert waits == [1.0]
+
+
+def test_send_retries_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    statuses = [429, 200]
+    calls: list[int] = []
+    waits: list[float] = []
+
+    def fake_post(*args: object, **kwargs: object) -> object:
+        calls.append(1)
+        return _response(statuses[len(calls) - 1])
+
+    monkeypatch.setattr("xpath_checker.notify.httpx.post", fake_post)
+
+    send(token="t", user="u", title="T", message="M", sleep=waits.append)
+
+    assert len(calls) == 2
+    assert waits == [1.0]
+
+
+@pytest.mark.parametrize(
+    ("value", "valid"),
+    [
+        ("https://example.com/", True),
+        ("http://example.com/feeds", True),
+        ("https://", False),
+        ("https://exa mple.com/", False),
+        ("example.com", False),
+        ("ftp://example.com/", False),
+        ("", False),
+    ],
+)
+def test_web_url_requires_a_host(value: str, valid: bool) -> None:
+    assert is_web_url(value) is valid
+
+
+def test_pages_url_from_env_ignores_a_hostless_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FEED_INDEX_URL", "https://")
+
+    assert pages_url_from_env() is None
+
+
+def test_send_ignores_a_hostless_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_post(url: str, data: dict[str, str], timeout: float) -> object:
+        captured.update(url=url, data=data)
+        return _response(200)
+
+    monkeypatch.setattr("xpath_checker.notify.httpx.post", fake_post)
+
+    send(token="t", user="u", title="T", message="M", url="https://")
+
+    assert "url" not in captured["data"]  # type: ignore[operator]

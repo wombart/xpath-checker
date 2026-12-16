@@ -15,4 +15,4 @@ raises the limit. That is deliberate, and the error message says exactly what to
 
 Ratios are meaningless for tiny lists — one new entry on a single-item list is +100 % — so the two
 ratio guards only apply when the count changed by more than three items. `min_items` still applies
-to every snapshot.
+to every snapshot, including the first baseline.

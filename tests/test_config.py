@@ -99,6 +99,18 @@ watches:
         ("'min_items' must be an integer >= 1", VALID + "    min_items: 0\n"),
         ("'max_drop_ratio' must be a number >= 0", VALID + "    max_drop_ratio: -0.5\n"),
         ("'max_growth_ratio' must be a number >= 0", VALID + "    max_growth_ratio: many\n"),
+        ("'max_drop_ratio' must be a number >= 0", VALID + "    max_drop_ratio: .nan\n"),
+        ("'max_growth_ratio' must be a number >= 0", VALID + "    max_growth_ratio: .inf\n"),
+        ("'timeout' must be a positive number", VALID + "timeout: .nan\n"),
+        (
+            "'url' must be an absolute http(s) URL",
+            VALID.replace("https://example.com/news", "http://"),
+        ),
+        (
+            "'url' must be an absolute http(s) URL",
+            VALID.replace("https://example.com/news", "https:///path"),
+        ),
+        ("'compare' must be a list of strings", VALID + "    compare:\n      - {bad: 1}\n"),
         ("watch name", VALID.replace("  main:", "  Main:")),
     ],
 )
@@ -115,6 +127,37 @@ def test_rejects_non_slug_file_name(tmp_path: Path) -> None:
     path = _write(tmp_path, "Example Site.yml", VALID)
 
     with pytest.raises(ConfigError, match="file name must be a slug"):
+        load_site(path)
+
+
+def test_custom_headers_override_defaults_case_insensitively(tmp_path: Path) -> None:
+    config = VALID.replace("url:", "headers:\n  user-agent: custom\n  accept: text/plain\nurl:")
+    site = load_site(_write(tmp_path, "demo.yml", config))
+
+    headers = site.request_headers
+
+    assert [name.lower() for name in headers].count("user-agent") == 1
+    assert [name.lower() for name in headers].count("accept") == 1
+    assert (
+        next(value for name, value in headers.items() if name.lower() == "user-agent") == "custom"
+    )
+    assert next(value for name, value in headers.items() if name.lower() == "accept") == (
+        "text/plain"
+    )
+
+
+@pytest.mark.parametrize(
+    ("config", "needle"),
+    [
+        (VALID.replace("url:", 'headers:\n  X-Test: "a\\nb"\nurl:'), "single-line value"),
+        (VALID.replace("url:", "headers:\n  '': value\nurl:"), "non-empty name"),
+        (VALID.replace("url:", "headers:\n  X-Test: 1\nurl:"), "must map a string to a string"),
+    ],
+)
+def test_rejects_invalid_headers(tmp_path: Path, config: str, needle: str) -> None:
+    path = _write(tmp_path, "demo.yml", config)
+
+    with pytest.raises(ConfigError, match=needle):
         load_site(path)
 
 

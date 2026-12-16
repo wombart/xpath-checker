@@ -80,7 +80,7 @@ def extract_items(
     (or the document's `<base href>`), falling back to the configured site URL.
     """
     base_url = document_base(tree, page_url or site.url)
-    nodes = tree.xpath(watch.xpath)
+    nodes = _evaluate(tree, watch.xpath, where=f"watch '{watch.name}'")
     elements = [node for node in nodes if isinstance(node, etree._Element)]
     if len(elements) != len(nodes):
         raise ExtractError(
@@ -94,12 +94,32 @@ def extract_items(
     drafts: list[tuple[str | None, str, str, str | None, str]] = []
     for element in elements:
         content_hash, text = _content(element, watch)
-        raw_id = _first_string(element, watch.id_xpath) if watch.id_xpath else None
-        title = _first_string(element, watch.title_xpath) if watch.title_xpath else ""
-        link = _first_string(element, watch.link_xpath) if watch.link_xpath else None
+        raw_id = (
+            _first_string(element, watch.id_xpath, watch_name=watch.name, field="id_xpath")
+            if watch.id_xpath
+            else None
+        )
+        title = (
+            _first_string(element, watch.title_xpath, watch_name=watch.name, field="title_xpath")
+            if watch.title_xpath
+            else ""
+        )
+        link = (
+            _first_string(element, watch.link_xpath, watch_name=watch.name, field="link_xpath")
+            if watch.link_xpath
+            else None
+        )
         if link:
             link = urljoin(base_url, link)
         drafts.append((raw_id, content_hash, title or raw_id or "", link, _excerpt(text)))
+
+    if watch.id_xpath:
+        missing_ids = sum(1 for raw_id, *_ in drafts if not raw_id)
+        if missing_ids:
+            warnings.append(
+                f"watch '{watch.name}': id_xpath produced no value for {missing_ids} item(s); "
+                "those items fall back to their content hash"
+            )
 
     id_counts = Counter(raw_id for raw_id, *_ in drafts if raw_id)
     duplicates = {raw_id for raw_id, count in id_counts.items() if count > 1}
@@ -136,7 +156,7 @@ def _content(element: etree._Element, watch: Watch) -> tuple[str, str]:
     if "text" in watch.compare:
         parts.append(text)
     if "links" in watch.compare:
-        parts.extend(normalize(href) for href in content.xpath(".//a/@href"))
+        parts.extend(normalize(href) for href in content.xpath("descendant-or-self::a/@href"))
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest(), text
 
 
@@ -160,7 +180,8 @@ def _without_excluded(element: etree._Element, watch: Watch) -> etree._Element:
         return element
     content = copy.deepcopy(element)
     for expression in watch.exclude_xpath:
-        for node in content.xpath(expression):
+        nodes = _evaluate(content, expression, where=f"watch '{watch.name}': exclude_xpath")
+        for node in nodes:
             if isinstance(node, etree._Element) and node is not content:
                 parent = node.getparent()
                 if parent is not None:
@@ -168,12 +189,32 @@ def _without_excluded(element: etree._Element, watch: Watch) -> etree._Element:
     return content
 
 
-def _first_string(element: etree._Element, xpath: str | None) -> str:
+def _evaluate(element: etree._Element, xpath: str, *, where: str) -> list:
+    try:
+        result = element.xpath(xpath)
+    except etree.XPathError as exc:
+        raise ExtractError(f"{where}: cannot evaluate XPath {xpath!r}: {exc}") from exc
+    if not isinstance(result, list):
+        raise ExtractError(f"{where}: XPath {xpath!r} must select nodes, not a scalar result")
+    return result
+
+
+def _first_string(
+    element: etree._Element, xpath: str | None, *, watch_name: str, field: str
+) -> str:
     if not xpath:
         return ""
-    results = element.xpath(xpath)
+    results = _evaluate(element, xpath, where=f"watch '{watch_name}': {field}")
     if not results:
         return ""
     value = results[0]
-    text = value if isinstance(value, str) else " ".join(value.itertext())
+    if isinstance(value, str):
+        text = value
+    elif isinstance(value, etree._Element):
+        text = " ".join(value.itertext())
+    else:
+        raise ExtractError(
+            f"watch '{watch_name}': {field} {xpath!r} must select a node or string, "
+            "not a scalar result"
+        )
     return normalize(str(text))

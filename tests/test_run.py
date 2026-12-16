@@ -435,3 +435,133 @@ def test_politeness_delay_only_applies_to_the_same_host(
     )
 
     assert waits == [1.0]
+
+
+def test_baseline_must_satisfy_min_items(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sites = tmp_path / "sites"
+    sites.mkdir()
+    (sites / "demo.yml").write_text(SITE_YML + "    min_items: 2\n", encoding="utf-8")
+    _serve(monkeypatch, PAGE_V1)
+
+    assert _run(tmp_path) == 1
+
+    error = capsys.readouterr().err
+    assert "below min_items 2" in error
+    assert "lower 'min_items'" in error
+    assert not (tmp_path / "docs" / "feeds" / "demo.xml").exists()
+    stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
+    assert stored["status"] == "error"
+    assert stored["watches"] == {}
+
+
+def test_feed_write_failure_is_reported_once_and_notifies_on_recovery(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    _run(tmp_path)
+    feed_path = tmp_path / "docs" / "feeds" / "demo.xml"
+    feed_path.write_text("<rss><channel>", encoding="utf-8")
+    _serve(monkeypatch, PAGE_V2)
+    pending = tmp_path / "pending.json"
+    capsys.readouterr()
+
+    assert _run(tmp_path, notifications=True, notification_file=pending) == 1
+
+    stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
+    assert stored["status"] == "error"
+    assert "/n/one" in stored["watches"]["main"]
+    assert "/n/two" not in stored["watches"]["main"]
+    staged = notify.read_pending(pending)
+    assert staged is not None
+    title, message, _url = staged
+    assert "site(s) failed" in title
+    assert "added" not in title
+    assert "+ Two" not in message
+
+    before = (tmp_path / "state" / "demo.json").read_bytes()
+    assert _run(tmp_path, notifications=True, notification_file=pending) == 0
+    assert (tmp_path / "state" / "demo.json").read_bytes() == before
+    assert not pending.exists()
+
+    feed_path.unlink()
+    capsys.readouterr()
+    assert _run(tmp_path, notifications=True, notification_file=pending) == 0
+    assert "1 added" in capsys.readouterr().out
+    staged = notify.read_pending(pending)
+    assert staged is not None
+    title, message, _url = staged
+    assert "recovered" in title
+    assert "1 added" in title
+    assert "+ Two" in message
+    stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
+    assert stored["status"] == "ok"
+
+
+def test_write_failure_during_recovery_is_not_announced_as_recovered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    _run(tmp_path)
+    _fail(monkeypatch)
+    assert _run(tmp_path) == 1
+
+    _serve(monkeypatch, PAGE_V2)
+    feed_path = tmp_path / "docs" / "feeds" / "demo.xml"
+    feed_path.write_text("<rss><channel>", encoding="utf-8")
+    pending = tmp_path / "pending.json"
+
+    _run(tmp_path, notifications=True, notification_file=pending)
+
+    assert not pending.exists()
+    stored = json.loads((tmp_path / "state" / "demo.json").read_text(encoding="utf-8"))
+    assert stored["status"] == "error"
+    assert "/n/one" in stored["watches"]["main"]
+
+
+def test_notifications_disambiguate_sites_with_the_same_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sites = tmp_path / "sites"
+    sites.mkdir()
+    named = "name: Same\n" + SITE_YML
+    (sites / "demo.yml").write_text(named, encoding="utf-8")
+    (sites / "other.yml").write_text(named.replace("example.com", "example.org"), encoding="utf-8")
+    _serve(monkeypatch, PAGE_V1)
+    _run(tmp_path)
+
+    _serve(monkeypatch, PAGE_V2)
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        notify,
+        "notify_from_env",
+        lambda title, message, url: sent.append((title, message)) or True,
+    )
+
+    assert _run(tmp_path, notifications=True) == 0
+
+    assert len(sent) == 1
+    message = sent[0][1]
+    assert "Same (demo)" in message
+    assert "Same (other)" in message
+
+
+def test_notification_exception_does_not_fail_the_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _prepare(tmp_path, monkeypatch)
+    _run(tmp_path)
+    _serve(monkeypatch, PAGE_V2)
+
+    def boom(*args: object, **kwargs: object) -> bool:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(notify, "notify_from_env", boom)
+
+    assert _run(tmp_path, notifications=True) == 0
+    assert "warning: Pushover notification failed" in capsys.readouterr().err

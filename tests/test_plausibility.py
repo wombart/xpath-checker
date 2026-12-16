@@ -25,6 +25,15 @@ def test_baseline_is_never_checked() -> None:
     check(_watch(), {}, _items(1), slug="demo")
 
 
+def test_min_items_still_applies_to_the_baseline() -> None:
+    with pytest.raises(ImplausibleSnapshot, match="below min_items 4") as excinfo:
+        check(_watch(min_items=4), {}, _items(3), slug="demo")
+
+    message = str(excinfo.value)
+    assert "lower 'min_items'" in message
+    assert "state/" not in message
+
+
 def test_accepts_a_stable_snapshot() -> None:
     check(_watch(), _stored(12), _items(12), slug="demo")
 

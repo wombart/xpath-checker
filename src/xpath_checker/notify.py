@@ -122,13 +122,13 @@ def read_pending(path: Path) -> tuple[str, str, str | None] | None:
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise NotifyError(f"{path}: cannot read staged notification: {exc}") from exc
     url = payload.get("url")
-    return title, message, url if isinstance(url, str) and _is_web_url(url) else None
+    return title, message, url if isinstance(url, str) and is_web_url(url) else None
 
 
 def pages_url_from_env() -> str | None:
     """The Pages landing page to attach to messages, when configured."""
     value = os.environ.get(PAGES_URL_ENV, "").strip()
-    if not value or not _is_web_url(value):
+    if not value or not is_web_url(value):
         return None
     return value
 
@@ -162,7 +162,7 @@ def send(
     sleep: Sleep = time.sleep,
 ) -> None:
     data = {"token": token, "user": user, "title": title, "message": message, "priority": "0"}
-    if url and _is_web_url(url) and len(url) <= MAX_URL_CHARS:
+    if url and is_web_url(url) and len(url) <= MAX_URL_CHARS:
         data["url"] = url
         data["url_title"] = "Open feeds"
 
@@ -210,8 +210,11 @@ def _change_lines(changes: list[SiteChange]) -> list[tuple[str, Counts]]:
     return lines
 
 
-def _is_web_url(value: str) -> bool:
-    return urlparse(value).scheme in {"http", "https"}
+def is_web_url(value: str) -> bool:
+    if not value or any(character.isspace() for character in value):
+        return False
+    parsed = urlparse(value)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
 def _clip(value: str, limit: int) -> str:
