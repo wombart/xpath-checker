@@ -5,8 +5,26 @@
     <link>https://magic.wizards.com/en/news/archive</link>
     <description>Changes detected on Magic: The Gathering - News Archive by xpath-checker</description>
     <language>en</language>
-    <lastBuildDate>Mon, 28 Dec 2026 23:01:29 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 31 Dec 2026 18:44:03 +0000</lastBuildDate>
     <generator>xpath-checker 0.1.0</generator>
+    <item>
+      <title>MTG Arena Ranked Season Details</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/ranked-season</link>
+      <guid isPermaLink="false">977a3d9e27db00e41844601d608df025</guid>
+      <pubDate>Thu, 31 Dec 2026 18:44:03 +0000</pubDate>
+      <description>added in watch archive
+
+MTG Arena MTG Arena Ranked Season Details Play ranked MTG Arena events to earn prizes, card styles, and build your rank toward an invitation to the Qualifier Weekend event. Wizards of the Coast Arrow Right</description>
+      <category>archive</category>
+    </item>
+    <item>
+      <title>Premier Play in 2027: Introducing Arena Pro Tour Qualifiers and More</title>
+      <link>https://magic.wizards.com/en/news/mtg-arena/premier-play-2027</link>
+      <guid isPermaLink="false">c1df403494c3471d8ab8f2a1225448d9</guid>
+      <pubDate>Thu, 31 Dec 2026 18:44:03 +0000</pubDate>
+      <description>removed in watch archive</description>
+      <category>archive</category>
+    </item>
     <item>
       <title>Arena Direct for Magic: The Gathering® | Avatar: The Last Airbender™, January 5–10</title>
       <link>https://magic.wizards.com/en/news/mtg-arena/arena-direct</link>
@@ -314,14 +332,6 @@ MTG Arena Introducing Social Updates and Discord Integration on MTG Arena A suit
       <title>MTG Arena Announcements – November 30, 2026</title>
       <link>https://magic.wizards.com/en/news/mtg-arena/announcements-november-30-2026</link>
       <guid isPermaLink="false">17a911271b6b9231713644704bdf98d5</guid>
-      <pubDate>Mon, 30 Nov 2026 21:07:26 +0000</pubDate>
-      <description>added in watch archive</description>
-      <category>archive</category>
-    </item>
-    <item>
-      <title>MTG Arena Ranked Season Details</title>
-      <link>https://magic.wizards.com/en/news/mtg-arena/ranked-season</link>
-      <guid isPermaLink="false">977a3d9e27db00e41844601d608df025</guid>
       <pubDate>Mon, 30 Nov 2026 21:07:26 +0000</pubDate>
       <description>added in watch archive</description>
       <category>archive</category>
